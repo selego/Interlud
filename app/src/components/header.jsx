@@ -209,6 +209,10 @@ export default function Header() {
           {
             text: "Mes Données générales",
             linkProps: { to: "/general-data" }
+          },
+          {
+            text: "Ressources",
+            linkProps: { to: "/ressources" }
           }
         ]
       : []
@@ -246,6 +250,10 @@ export default function Header() {
             {
               linkProps: { to: "/admin/economic-actor-questions" },
               text: "Questionnaire acteurs éco"
+            },
+            {
+              linkProps: { to: "/admin/resources" },
+              text: "Ressources"
             }
           ]
         },
