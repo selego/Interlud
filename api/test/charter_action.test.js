@@ -87,6 +87,9 @@ describe("Script d'import : règles de conversion", () => {
     assert.equal(isLocalMongoUri(''), false);
     assert.equal(isLocalMongoUri('mongodb://localhost:27017,localhost:27018/evalud'), false);
     assert.equal(isLocalMongoUri('mongodb://localhost:27017/evalud?proxyHost=proxy.example.net'), false);
+    assert.equal(isLocalMongoUri('mongodb://localhost:27017/evalud?%70roxyHost=proxy.example.net'), false);
+    assert.equal(isLocalMongoUri('mongodb://[::1]:27017/evalud'), true);
+    assert.equal(isLocalMongoUri('pas une uri'), false);
   });
 
   test("upsert par identifiant Asana, sans toucher l'action créée", () => {
