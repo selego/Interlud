@@ -6,7 +6,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import { FORBIDDEN_CHARACTERS_HINT, ACTION_NAME_ERRORS, ACTION_NAME_MAX_LENGTH, getActionNameError } from "@/utils/fileName"
 import useStore from "@/services/store"
-import Loader from "@/components/loader"
+import { SkeletonList, SkeletonRows } from "@/components/Skeleton"
 import { areActionResultsHidden, areResultsHidden } from "@/utils/results"
 import { FiInfo } from "react-icons/fi"
 
@@ -27,7 +27,8 @@ const getPiloteLabel = (pilote) => {
 
 export default function List() {
   const navigate = useNavigate()
-  const [actions, setActions] = useState([])
+  // null tant que la première recherche n'a pas répondu : on distingue « en cours de chargement » de « aucune action »
+  const [actions, setActions] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ pilote: "", budget_min: "", budget_max: "" })
   const { collectivity, user } = useStore()
@@ -49,11 +50,18 @@ export default function List() {
 
   // Rechargement direct de /actions : UserLayout charge la collectivité après le user, elle est encore null au premier rendu.
   // On attend qu'elle arrive (l'effet ci-dessus relance alors la recherche) au lieu de lire collectivity._id.
-  if (!collectivity) return <Loader />
+  if (!collectivity)
+    return (
+      <div className="p-8">
+        <h1 className="text-3xl font-bold mb-6">Liste des Actions</h1>
+        <SkeletonList rows={6} />
+      </div>
+    )
 
   const isAdmin = user.role === "admin" || user.collectivities.some((c) => c.id === collectivity._id && c.role === "admin")
 
-  if (actions.length === 0)
+  // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé
+  if (actions?.length === 0 && !filters.pilote && !filters.budget_min && !filters.budget_max)
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>
@@ -150,8 +158,14 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
+          {!actions && <SkeletonRows rows={6} cols={8} />}
+          {actions?.length === 0 && (
+            <tr>
+              <td colSpan={8} className="px-6 py-8 text-center text-sm text-gray-500">Aucune action ne correspond aux filtres</td>
+            </tr>
+          )}
           {Object.entries(
-            actions.reduce((groups, action) => {
+            (actions || []).reduce((groups, action) => {
               const parent = action.action_parent_name || "Autre";
               if (!groups[parent]) groups[parent] = [];
               groups[parent].push(action);

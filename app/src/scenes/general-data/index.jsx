@@ -4,6 +4,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import Loader from "@/components/loader"
+import Skeleton, { SkeletonList } from "@/components/Skeleton"
 import { areResultsHidden } from "@/utils/results"
 import ProgressCircle from "@/components/ProgressCircle"
 import SirenMissingAlert from "@/components/SirenMissingAlert"
@@ -20,6 +21,8 @@ export default function Index() {
   const { collectivity, user } = useStore()
   const [searchParams] = useSearchParams()
   const [configActions, setConfigActions] = useState([])
+  // Vrai jusqu'à la réponse de la recherche : l'état « aucune donnée » ne s'affiche qu'une fois le chargement terminé
+  const [isConfigLoading, setIsConfigLoading] = useState(true)
   const [activeConfigIndex, setActiveConfigIndex] = useState(0)
   const [activeSituation, setActiveSituation] = useState(null)
   const [activeYear, setActiveYear] = useState(null)
@@ -49,6 +52,8 @@ export default function Index() {
       }
     } catch (error) {
       toast.error("Une erreur est survenue")
+    } finally {
+      if (collectivity?._id) setIsConfigLoading(false)
     }
   }
 
@@ -87,6 +92,18 @@ export default function Index() {
     setActiveSituation(null)
     setActiveYear(null)
   }, [activeConfigIndex])
+
+  if (isConfigLoading) {
+    return (
+      <div className="min-h-screen p-8">
+        <div className="max-w-7xl mx-auto">
+          <h1 className="text-3xl font-bold text-gray-900 mb-8">Données générales</h1>
+          <Skeleton className="h-8 w-80 mb-6" />
+          <SkeletonList rows={6} />
+        </div>
+      </div>
+    )
+  }
 
   if (configActions.length === 0) {
     return (
@@ -148,10 +165,17 @@ export default function Index() {
 
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2 text-sm min-h-[32px]">
-              <ProgressCircle percentage={globalProgress} size={20} />
-              <span className="text-gray-900">
-                Complété à <strong>{globalProgress}%</strong>
-              </span>
+              {/* Pas de « 0 % » trompeur pendant le chargement des statistiques */}
+              {!stats || isStatsLoading ? (
+                <Skeleton className="h-5 w-36" />
+              ) : (
+                <>
+                  <ProgressCircle percentage={globalProgress} size={20} />
+                  <span className="text-gray-900">
+                    Complété à <strong>{globalProgress}%</strong>
+                  </span>
+                </>
+              )}
               {activeConfigAction?.last_modif_date && (
                 <>
                   <span className="text-gray-300">·</span>

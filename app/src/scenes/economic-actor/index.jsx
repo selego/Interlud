@@ -5,12 +5,14 @@ import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
+import { SkeletonRows } from "@/components/Skeleton"
 
 export default function EconomicActor() {
   const navigate = useNavigate()
-  const [users, setUsers] = useState([])
+  // null tant que la recherche n'a pas répondu : « chargement » et « aucun membre » ne s'affichent pas pareil
+  const [users, setUsers] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const { economicActor } = useStore()
+  const { economicActor, user } = useStore()
 
   const fetchUsers = async () => {
     if (!economicActor?._id) return
@@ -27,7 +29,8 @@ export default function EconomicActor() {
     fetchUsers()
   }, [economicActor])
 
-  if (!economicActor) {
+  // L'acteur économique du store arrive après le user (UserLayout) : tant qu'il peut encore arriver, on affiche le chargement
+  if (!economicActor && !(user?.role === "economic_actor" && user?.economic_actor_id)) {
     return (
       <div className="p-8">
         <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
@@ -46,12 +49,12 @@ export default function EconomicActor() {
     <div className="p-8">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Membres de {economicActor?.name}</h1>
-        <button onClick={() => setIsModalOpen(true)} className="button-primary">
+        <button onClick={() => setIsModalOpen(true)} disabled={!economicActor} className="button-primary disabled:opacity-50">
           Inviter un membre
         </button>
       </div>
 
-      {users.length === 0 ? (
+      {users?.length === 0 ? (
         <div className="flex items-center justify-center">
           <div className="text-lg text-gray-600">Aucun membre dans cet acteur économique</div>
         </div>
@@ -65,7 +68,8 @@ export default function EconomicActor() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {users.map((user) => (
+            {!users && <SkeletonRows rows={3} cols={3} />}
+            {users?.map((user) => (
               <tr key={user._id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 text-sm font-medium text-gray-900">{user.name || "-"}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
@@ -137,7 +141,8 @@ const InviteMemberModal = ({ isOpen, onClose, economicActor, onSuccess }) => {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                handleInvite()
+                // Pas de second envoi pendant que le premier est en cours
+                if (!loading) handleInvite()
               }
             }}
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
