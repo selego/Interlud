@@ -66,7 +66,7 @@ export default function List() {
   const isAdmin = user.role === "admin" || user.collectivities.some((c) => c.id === collectivity._id && c.role === "admin")
 
   // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé
-  if (actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max)
+  if (actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max && !filters.pilote && !filters.budget_min && !filters.budget_max)
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>
