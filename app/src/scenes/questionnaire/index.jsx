@@ -40,11 +40,14 @@ const toDraft = (question, answer) => {
   return value ?? ""
 }
 
-// Valeur envoyée à l'API, à partir de la saisie (virgule ou point acceptés pour les nombres)
+// Valeur envoyée à l'API, à partir de la saisie. Nombre : chiffres avec virgule ou point décimal, sinon NaN (refusé à la validation)
 const toApiValue = (question, draft) => {
   if (question.type === "checkbox") return draft || []
-  if (question.type === "number") return String(draft ?? "").trim() === "" ? null : Number(String(draft).replace(/\s/g, "").replace(",", "."))
-  return String(draft ?? "").trim()
+  // Option envoyée telle que l'admin l'a saisie : l'API vérifie l'égalité exacte
+  if (question.type === "radio") return draft ?? ""
+  const text = String(draft ?? "").trim()
+  if (question.type === "number") return text === "" ? null : /^-?\d+([.,]\d+)?$/.test(text) ? Number(text.replace(",", ".")) : NaN
+  return text
 }
 
 const isFilled = (question, draft) => (question.type === "checkbox" ? (draft || []).length > 0 : String(draft ?? "").trim() !== "")
