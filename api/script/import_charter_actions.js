@@ -95,12 +95,15 @@ const cellText = (value) => {
   return '';
 };
 
-// Seule une base sur la machine locale est acceptée en écriture sans --allow-remote : un seul hôte, sans proxy
-// (la connexion est alors directe, sans découverte d'autres membres d'un replica set).
+// Seule une base sur la machine locale est acceptée en écriture sans --allow-remote : un seul hôte de bouclage, sans SRV
+// ni proxy. L'URI est lue par le pilote MongoDB lui-même, pour juger les mêmes options que celles de la connexion.
 const isLocalMongoUri = (uri) => {
-  const match = String(uri || '').match(/^mongodb:\/\/(?:[^@/]*@)?([^/?,]+)(?:\/[^?]*)?(?:\?(.*))?$/);
-  if (!match || /(^|&)proxy/i.test(match[2] || '')) return false;
-  return ['localhost', '127.0.0.1', '[::1]'].includes(match[1].replace(/:\d+$/, '').toLowerCase());
+  try {
+    const { hosts, srvHost, proxyHost } = new mongoose.mongo.MongoClient(String(uri || '')).options;
+    return !srvHost && !proxyHost && hosts.length === 1 && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(String(hosts[0]).replace(/:\d+$/, '').toLowerCase());
+  } catch (error) {
+    return false;
+  }
 };
 
 const mongoHosts = (uri) => (String(uri || '').match(/^mongodb(?:\+srv)?:\/\/(?:[^@/]*@)?([^/?]+)/) || [])[1] || '(URI illisible)';
@@ -206,16 +209,16 @@ async function main() {
   const correspondence = await readCorrespondence(args.correspondance);
   const rows = await readActions(args.actions);
 
-  // Aucune création automatique de collection ni d'index : la simulation n'écrit rien. directConnection : pas de découverte
-  // d'autres serveurs quand l'écriture est limitée à la base locale.
-  await mongoose.connect(args.uri, { autoCreate: false, autoIndex: false, ...(args.allowRemote ? {} : { directConnection: true }) });
+  // Aucune création automatique de collection ni d'index : la simulation n'écrit rien. En écriture sur la base locale,
+  // connexion directe : pas de découverte d'autres serveurs d'un replica set.
+  await mongoose.connect(args.uri, { autoCreate: false, autoIndex: false, ...(args.write && !args.allowRemote ? { directConnection: true } : {}) });
   console.log(`Connecté à ${mongoose.connection.host}:${mongoose.connection.port}/${mongoose.connection.name}`);
 
-  const collectivitiesByName = {};
+  const collectivitiesByName = Object.create(null);
   for (const c of await Collectivity.find({})) (collectivitiesByName[normalizeText(c.name)] ||= []).push(c);
 
   const blocking = [];
-  const globalsBySheet = {};
+  const globalsBySheet = Object.create(null);
   const globals = await Action.find({ type: 'global', excel_worksheetname: { $in: Object.values(CATEGORY_WORKSHEETS) } });
   for (const sheet of Object.values(CATEGORY_WORKSHEETS)) {
     const found = globals.filter((g) => g.excel_worksheetname === sheet);
@@ -224,11 +227,11 @@ async function main() {
     if (found.length > 1) blocking.push(`Fiche du catalogue ${sheet} en ${found.length} exemplaires`);
   }
 
-  const territories = {};
+  const territories = Object.create(null);
   const rejected = [];
   const docs = [];
   const seenTaskIds = new Set();
-  const nonQuantifiableCategories = {};
+  const nonQuantifiableCategories = Object.create(null);
   const fileTotals = { lines: rows.length, quantifiable: 0, non_quantifiable: 0 };
 
   for (const r of rows) {
@@ -247,7 +250,7 @@ async function main() {
       imported: 0,
       quantifiable: 0,
       non_quantifiable: 0,
-      by_worksheet: {},
+      by_worksheet: Object.create(null),
     });
     t.lines++;
     const reject = (reason) => rejected.push({ row: r.row, asana_task_id: r.asana_task_id, territory_asana: territory || '', reason });
@@ -273,7 +276,7 @@ async function main() {
       continue;
     }
     const collectivity = candidates[0];
-    Object.assign(t, { collectivity_name: collectivity.name, collectivity_id: String(collectivity._id), source: resolved.source });
+    Object.assign(t, { collectivity_name: collectivity.name.trim(), collectivity_id: String(collectivity._id), source: resolved.source });
     if (!r.name) {
       reject("nom de l'action manquant");
       continue;
@@ -300,7 +303,7 @@ async function main() {
     }
     docs.push({
       collectivity_id: String(collectivity._id),
-      collectivity_name: collectivity.name,
+      collectivity_name: collectivity.name.trim(),
       name: r.name,
       charter_category: r.category,
       global_action_id: sheet && globalsBySheet[sheet] ? String(globalsBySheet[sheet]._id) : null,
@@ -333,7 +336,7 @@ async function main() {
     if (t.imported) console.log(`  ✓ ${t.territory_asana} → ${t.collectivity_name} : ${t.imported} actions (${t.quantifiable} quantifiables [${sheets}], ${t.non_quantifiable} non quantifiables)`);
     if (!t.imported) console.log(`  ✗ ${t.territory_asana} : ${t.lines} lignes écartées (${t.reason || 'voir lignes écartées'})`);
   }
-  const reasons = {};
+  const reasons = Object.create(null);
   for (const r of rejected) reasons[r.reason] = (reasons[r.reason] || 0) + 1;
   console.log('\nLignes écartées par raison :');
   for (const [reason, n] of Object.entries(reasons)) console.log(`  ${n} : ${reason}`);
