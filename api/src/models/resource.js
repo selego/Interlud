@@ -4,6 +4,7 @@ const MODELNAME = 'resource';
 
 // Lien affiché sur la page « Ressources » : le fichier est hébergé ailleurs (SharePoint ou autre), seul le lien est enregistré.
 const isHttpUrl = (value) => {
+  if (!/^https?:\/\//i.test(value)) return false;
   try {
     const { protocol } = new URL(value);
     return protocol === 'http:' || protocol === 'https:';

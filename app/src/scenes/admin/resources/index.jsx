@@ -8,6 +8,7 @@ import toast from "react-hot-toast"
 const EMPTY_FORM = { title: "", url: "", description: "", category: "" }
 
 const isHttpUrl = (value) => {
+  if (!/^https?:\/\//i.test(value)) return false
   try {
     return ["http:", "https:"].includes(new URL(value).protocol)
   } catch (error) {
@@ -24,9 +25,13 @@ export default function AdminResources() {
   const fetchResources = async () => {
     try {
       const { ok, data, code } = await api.post("/resource/search", {})
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setResources((prev) => prev || [])
+        return toast.error(code || "Une erreur est survenue")
+      }
       setResources(data)
     } catch (error) {
+      setResources((prev) => prev || [])
       toast.error(error.code || "Une erreur est survenue")
     }
   }
@@ -51,8 +56,8 @@ export default function AdminResources() {
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
     } finally {
+      await fetchResources()
       setMoving(false)
-      fetchResources()
     }
   }
 
