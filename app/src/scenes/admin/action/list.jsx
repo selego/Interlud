@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 import { FiChevronDown, FiCheck } from "react-icons/fi"
 import Select from "@/components/Select"
 import DebounceInput from "@/components/debounceInput"
@@ -134,7 +135,8 @@ function GlobalActionFilter({ value, onChange }) {
 
 export default function List() {
   const navigate = useNavigate()
-  const [actions, setActions] = useState([])
+  // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
+  const [actions, setActions] = useState(null)
   const [total, setTotal] = useState(0)
   const [filters, setFilters] = useState({ collectivity_id: "", action_parent_id: "", collectivity_name: "", is_subsidized_by_program: "", pilote: "", budget_min: "", budget_max: "", page: 0 })
 
@@ -231,7 +233,8 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {actions.map((action) => (
+          {!actions && <SkeletonRows cols={6} />}
+          {actions?.map((action) => (
             <tr key={action._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/action/${action._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{action.name}</td>
               <td className="px-6 py-4 text-sm text-gray-600 truncate max-w-xs">{action.collectivity_name}</td>

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 import Pagination from "@/components/pagination"
 import Checkbox from "@codegouvfr/react-dsfr/Checkbox"
 
@@ -10,7 +11,8 @@ const TYPE_LABELS = { number: "Nombre", text: "Texte libre", radio: "Choix uniqu
 
 export default function List() {
   const navigate = useNavigate()
-  const [questions, setQuestions] = useState([])
+  // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
+  const [questions, setQuestions] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ page: 0, limit: 20 })
   const [total, setTotal] = useState(0)
@@ -50,7 +52,7 @@ export default function List() {
 
       <IntroText />
 
-      {questions.length === 0 ? (
+      {questions?.length === 0 ? (
         <div className="flex items-center justify-center py-12">
           <div className="text-center text-gray-600">
             <p className="text-lg">Aucune question pour le moment</p>
@@ -69,7 +71,8 @@ export default function List() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {questions.map((question) => (
+            {!questions && <SkeletonRows cols={5} />}
+            {questions?.map((question) => (
               <tr key={question._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/economic-actor-questions/${question._id}`)}>
                 <td className="px-6 py-4 text-sm text-gray-600">{question.order}</td>
                 <td className="px-6 py-4 text-sm font-medium text-gray-900">
@@ -157,14 +160,19 @@ const AddQuestionModal = ({ isOpen, onClose }) => {
   const [label, setLabel] = useState("")
   const [required, setRequired] = useState(false)
 
+  // Pas de double création sur un double-clic : bouton désactivé pendant l'envoi
+  const [isCreating, setIsCreating] = useState(false)
   const createQuestion = async () => {
     try {
       if (!label.trim()) return toast.error("Veuillez entrer l'intitulé de la question")
+      setIsCreating(true)
       const { ok, data, code } = await api.post("/economic_actor_question", { label, required })
       if (!ok) return toast.error(code || "Une erreur est survenue")
       navigate(`/admin/economic-actor-questions/${data._id}`)
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setIsCreating(false)
     }
   }
 
@@ -192,7 +200,7 @@ const AddQuestionModal = ({ isOpen, onClose }) => {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                createQuestion()
+                if (!isCreating) createQuestion()
               }
             }}
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-green focus:border-transparent transition-all"
@@ -207,8 +215,8 @@ const AddQuestionModal = ({ isOpen, onClose }) => {
         <p className="text-xs text-gray-600 mb-6">Vous choisirez ensuite le type de réponse et les options.</p>
 
         <div className="flex justify-end gap-3">
-          <button onClick={createQuestion} className="button-primary">
-            Créer
+          <button onClick={createQuestion} disabled={isCreating} className="button-primary disabled:opacity-50">
+            {isCreating ? "Création..." : "Créer"}
           </button>
         </div>
       </div>

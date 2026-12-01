@@ -2,6 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import Loader from "@/components/loader"
 import Select from "@/components/Select"
 import { FiArrowLeft } from "react-icons/fi"
 import { FORBIDDEN_CHARACTERS_HINT, ACTION_NAME_ERRORS, ACTION_NAME_MAX_LENGTH, getActionNameError } from "@/utils/fileName"
@@ -127,6 +128,9 @@ export default function View() {
       </button>
     </div>
   )
+
+  // Formulaire vide tant que la fiche n'est pas chargée : chargement, pour ne pas enregistrer des champs vides par erreur
+  if (!action._id) return <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">

@@ -5,6 +5,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import Select from "@/components/Select"
 import Loader from "@/components/loader"
+import Skeleton from "@/components/Skeleton"
 import Checkbox from "@codegouvfr/react-dsfr/Checkbox"
 
 export default function View() {
@@ -194,7 +195,8 @@ export default function View() {
 }
 
 function LinkedActions({ question, setQuestion }) {
-  const [actions, setActions] = useState([])
+  // null tant que la recherche n'a pas répondu : « aucune fiche » seulement une fois le chargement terminé
+  const [actions, setActions] = useState(null)
 
   const fetchActions = async () => {
     try {
@@ -214,7 +216,9 @@ function LinkedActions({ question, setQuestion }) {
     <div>
       <label className="block text-sm font-medium mb-1">Fiches rattachées (facultatif)</label>
       <p className="text-xs text-gray-600 mb-2">Pour information : la question reste affichée à tous les acteurs économiques.</p>
-      {actions.length === 0 ? (
+      {!actions ? (
+        <Skeleton className="h-16 w-full" />
+      ) : actions.length === 0 ? (
         <p className="text-sm text-gray-500">Aucune fiche disponible</p>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">

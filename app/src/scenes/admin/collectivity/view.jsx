@@ -2,6 +2,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import Loader from "@/components/loader"
 import { FiArrowLeft } from "react-icons/fi";
 
 export default function View() {
@@ -46,6 +47,9 @@ export default function View() {
         getCollectivity()
     }, [id])
 
+
+  // Formulaire vide tant que la fiche n'est pas chargée : chargement, pour ne pas enregistrer des champs vides par erreur
+  if (!collectivity._id) return <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">

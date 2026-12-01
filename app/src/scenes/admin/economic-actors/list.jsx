@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 import Modal from "@/components/modal"
 export default function List() {
   const navigate = useNavigate()
@@ -25,21 +26,6 @@ export default function List() {
     fetchEconomicActors()
   }, [])
 
-  if (loading) return (
-    <div className="flex items-center justify-center py-12">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-green"></div>
-    </div>
-  )
-
-  if (economicActors.length === 0) {
-    return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Liste des Acteurs Économiques</h1>
-      </div>
-    </div>
-  )}
-
   return (
     <div className="p-8">
       <div className="flex justify-between items-center mb-6">
@@ -59,9 +45,12 @@ export default function List() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {economicActors.length === 0 ? (
+            {/* Chargement : squelette sous les en-têtes ; liste vide : message, avec le bouton « Ajouter » toujours visible */}
+            {loading ? (
+              <SkeletonRows cols={3} />
+            ) : economicActors.length === 0 ? (
               <tr>
-                <td colSpan="4" className="px-6 py-8 text-center text-gray-500">
+                <td colSpan="3" className="px-6 py-8 text-center text-gray-500">
                   Aucun acteur économique trouvé
                 </td>
               </tr>
@@ -86,14 +75,19 @@ const AddEconomicActorModal = ({ isOpen, onClose }) => {
   const navigate = useNavigate()
   const [name, setName] = useState("")
 
+  // Pas de double création sur un double-clic : bouton désactivé pendant l'envoi
+  const [isCreating, setIsCreating] = useState(false)
   const createEconomicActor = async () => {
     try {
       if (!name.trim()) return toast.error("Veuillez entrer un nom pour la société")
+      setIsCreating(true)
       const { ok, data, code } = await api.post("/economic_actor", { name })
       if (!ok) return toast.error(code || "Une erreur est survenue")
       navigate(`/admin/economic-actors/${data._id}`)
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setIsCreating(false)
     }
   }
 
@@ -118,8 +112,8 @@ const AddEconomicActorModal = ({ isOpen, onClose }) => {
         </div>
 
         <div className="flex justify-end gap-3">
-          <button onClick={createEconomicActor} className="button-primary">
-            Créer
+          <button onClick={createEconomicActor} disabled={isCreating} className="button-primary disabled:opacity-50">
+            {isCreating ? "Création..." : "Créer"}
           </button>
         </div>
       </div>

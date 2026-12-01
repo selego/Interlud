@@ -2,10 +2,12 @@ import React, { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 
 export default function List() {
   const navigate = useNavigate()
-  const [collectivities, setCollectivities] = useState([])
+  // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
+  const [collectivities, setCollectivities] = useState(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState("")
@@ -47,7 +49,8 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {collectivities.map((collectivity) => (
+          {!collectivities && <SkeletonRows cols={3} />}
+          {collectivities?.map((collectivity) => (
             <tr key={collectivity._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/collectivity/${collectivity._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{collectivity.name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{collectivity.department}</td>

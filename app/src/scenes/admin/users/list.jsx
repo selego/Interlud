@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 
 const ROLE_LABELS = {
   admin: "Administrateur",
@@ -12,7 +13,8 @@ const ROLE_LABELS = {
 
 export default function List() {
   const navigate = useNavigate()
-  const [users, setUsers] = useState([])
+  // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
+  const [users, setUsers] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const fetchUsers = async () => {
@@ -50,7 +52,8 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {users.map((user) => (
+          {!users && <SkeletonRows cols={6} />}
+          {users?.map((user) => (
             <tr key={user._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/users/${user._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{user.name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
@@ -92,6 +95,8 @@ const AddUserModal = ({ isOpen, onClose }) => {
   const [values, setValues] = useState({ name: "", email: "", entityName: "" })
   const [accountType, setAccountType] = useState("user")
   const [sendInvite, setSendInvite] = useState(true)
+  // Pas de double création sur un double-clic : bouton désactivé pendant l'envoi (création puis invitation)
+  const [isCreating, setIsCreating] = useState(false)
 
   const createUser = async () => {
     try {
@@ -99,6 +104,7 @@ const AddUserModal = ({ isOpen, onClose }) => {
       if (!values.email.trim()) return toast.error("Veuillez entrer un email pour l'utilisateur")
       if (accountType === "economic_actor" && !values.entityName.trim()) return toast.error("Veuillez entrer le nom de la société")
 
+      setIsCreating(true)
       const payload = { ...values, password: "Password123!", role: accountType }
 
       if (accountType === "economic_actor") payload.economic_actor_name = values.entityName
@@ -110,6 +116,8 @@ const AddUserModal = ({ isOpen, onClose }) => {
       await sendInvitationEmail(data)
     } catch (error) {
       return toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setIsCreating(false)
     }
   }
 
@@ -213,8 +221,8 @@ const AddUserModal = ({ isOpen, onClose }) => {
         </div>
 
         <div className="flex justify-end gap-3">
-          <button onClick={createUser} className="button-primary" disabled={!values.name || !values.email || (accountType === "economic_actor" && !values.entityName)}>
-            Créer
+          <button onClick={createUser} className="button-primary disabled:opacity-50" disabled={isCreating || !values.name || !values.email || (accountType === "economic_actor" && !values.entityName)}>
+            {isCreating ? "Création..." : "Créer"}
           </button>
         </div>
       </div>
