@@ -1,6 +1,23 @@
 import "isomorphic-fetch"
 
+import toast from "react-hot-toast"
+
 import { apiURL } from "../config"
+import store from "./store"
+import { ACCOUNT_INACTIVE_CODE } from "../utils/constants"
+
+// Compte désactivé en cours de session : déconnexion propre, l'app renvoie alors vers la page de connexion
+const handleInactiveAccount = (response, res) => {
+  if (response.status !== 401 || res?.code !== ACCOUNT_INACTIVE_CODE) return
+  API.removeToken()
+  fetch(`${apiURL}/user/logout`, { mode: "cors", method: "POST", credentials: "include" }).catch(() => {})
+  const { setUser, setCollectivity, setEconomicActor, setActionRights } = store.getState()
+  setUser(null)
+  setCollectivity(null)
+  setEconomicActor(null)
+  setActionRights([])
+  toast.error(res.code, { id: "compte-desactive" })
+}
 
 class api {
   constructor() {
@@ -30,6 +47,7 @@ class api {
         })
 
         const res = await response.json()
+        handleInactiveAccount(response, res)
         resolve(res)
       } catch (e) {
         reject(e)
@@ -49,6 +67,7 @@ class api {
         })
 
         const res = await response.json()
+        handleInactiveAccount(response, res)
         resolve(res)
       } catch (e) {
         reject(e)
@@ -71,6 +90,7 @@ class api {
           body: formData
         })
         const res = await response.json()
+        handleInactiveAccount(response, res)
         console.log("e", res)
         resolve(res)
       } catch (e) {
@@ -90,6 +110,7 @@ class api {
           headers: { "Content-Type": "application/json", Authorization: `JWT ${this.token}` }
         })
         const res = await response.json()
+        handleInactiveAccount(response, res)
         resolve(res)
       } catch (e) {
         reject(e)
@@ -109,6 +130,7 @@ class api {
         })
 
         const res = await response.json()
+        handleInactiveAccount(response, res)
         if (response.status !== 200) {
           return reject(res)
         }
