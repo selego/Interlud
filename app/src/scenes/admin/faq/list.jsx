@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import Select from "@/components/Select"
 import api from "@/services/api"
@@ -85,7 +85,16 @@ export default function List() {
               onClick={() => !faq.isDefault && navigate(`/admin/faq/${item._id}`)}
             >
               <td className="px-6 py-4 text-sm text-gray-600">{item.order}</td>
-              <td className="px-6 py-4 text-sm font-medium text-gray-900">{item.question}</td>
+              <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                {faq.isDefault ? (
+                  item.question
+                ) : (
+                  // Lien atteignable au clavier ; le clic sur la ligne reste possible
+                  <Link to={`/admin/faq/${item._id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
+                    {item.question}
+                  </Link>
+                )}
+              </td>
               <td className="px-6 py-4 text-sm text-gray-600">{FAQ_CATEGORIES.find((cat) => cat.id === item.category)?.label || item.category}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{item.featured ? "Oui" : "-"}</td>
             </tr>
