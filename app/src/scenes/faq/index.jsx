@@ -1,13 +1,30 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
+import toast from "react-hot-toast"
 import { ChevronDown, HelpCircle, MessageCircle, Sparkles, Mail, Download } from "lucide-react"
-import { FAQ, FAQ_CATEGORIES } from "./data"
+import { FAQ_CATEGORIES } from "./data"
+import api from "@/services/api"
+import Loader from "@/components/loader"
 
 export default function Faq() {
-  const [activeCategory, setActiveCategory] = useState(FAQ_CATEGORIES[0].id)
+  const [filters, setFilters] = useState({ category: FAQ_CATEGORIES[0].id })
+  const [faq, setFaq] = useState(null)
   const [openId, setOpenId] = useState(null)
 
-  const filteredFaq = FAQ.filter((item) => item.category === activeCategory)
+  const fetchFaq = async () => {
+    try {
+      setFaq(null)
+      const { ok, data, code } = await api.post("/faq_question/search", filters)
+      if (!ok) return toast.error(code || "Une erreur est survenue")
+      setFaq(data)
+    } catch (error) {
+      toast.error(error.code || "Une erreur est survenue")
+    }
+  }
+
+  useEffect(() => {
+    fetchFaq()
+  }, [filters])
 
   return (
     <div>
@@ -47,14 +64,14 @@ export default function Faq() {
                   <button
                     key={cat.id}
                     onClick={() => {
-                      setActiveCategory(cat.id)
+                      setFilters({ ...filters, category: cat.id })
                       setOpenId(null)
                     }}
                     className={`relative text-left text-sm px-3 py-2.5 rounded-md transition-colors ${
-                      activeCategory === cat.id ? "font-semibold text-primary-green bg-secondary-green/40" : "text-font-primary hover:bg-gray-50"
+                      filters.category === cat.id ? "font-semibold text-primary-green bg-secondary-green/40" : "text-font-primary hover:bg-gray-50"
                     }`}
                   >
-                    {activeCategory === cat.id && <span className="absolute left-0 top-2 bottom-2 w-1 bg-primary-green rounded-r" />}
+                    {filters.category === cat.id && <span className="absolute left-0 top-2 bottom-2 w-1 bg-primary-green rounded-r" />}
                     {cat.label}
                   </button>
                 ))}
@@ -63,16 +80,17 @@ export default function Faq() {
           </aside>
 
           <main className="lg:col-span-9 flex flex-col gap-3">
-            {filteredFaq.map((item) => {
-              const isOpen = openId === item.id
+            {!faq && <Loader />}
+            {faq?.map((item) => {
+              const isOpen = openId === item._id
               return (
                 <div
-                  key={item.id}
-                  id={item.id}
+                  key={item._id}
+                  id={item._id}
                   className={`bg-white rounded-xl border transition-all ${isOpen ? "border-primary-green shadow-sm" : "border-gray-100 hover:border-gray-200"}`}
                 >
                   <button
-                    onClick={() => setOpenId(isOpen ? null : item.id)}
+                    onClick={() => setOpenId(isOpen ? null : item._id)}
                     className="w-full flex items-center justify-between gap-4 text-left px-5 py-4"
                   >
                     <span className={`text-base font-semibold ${isOpen ? "text-primary-green" : "text-primary-slate"}`}>{item.question}</span>
@@ -86,7 +104,7 @@ export default function Faq() {
                   </button>
                   {isOpen && (
                     <div className="px-5 pb-5 -mt-1">
-                      <div className="border-t border-gray-100 pt-4 text-sm text-font-primary leading-relaxed">{item.answer}</div>
+                      <div className="border-t border-gray-100 pt-4 text-sm text-font-primary leading-relaxed whitespace-pre-line">{item.answer}</div>
                     </div>
                   )}
                 </div>

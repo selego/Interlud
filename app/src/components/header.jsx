@@ -246,6 +246,10 @@ export default function Header() {
             {
               linkProps: { to: "/admin/economic-actor-questions" },
               text: "Questionnaire acteurs éco"
+            },
+            {
+              linkProps: { to: "/admin/faq" },
+              text: "FAQ"
             }
           ]
         },
