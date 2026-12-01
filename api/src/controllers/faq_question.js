@@ -22,14 +22,11 @@ router.post('/search', async (req, res) => {
         featured: !!item.featured,
         order: index + 1,
       }));
-      return res.status(200).send({ ok: true, data, total: data.length, isDefault: true });
+      return res.status(200).send({ ok: true, data, isDefault: true });
     }
 
-    const limit = req.body.limit || 100;
-    const skip = req.body.page ? req.body.page * limit : req.body.offset || 0;
-    const total = await FaqQuestion.countDocuments(query);
-    const data = await FaqQuestion.find(query).sort({ order: 1, createdAt: 1 }).skip(skip).limit(limit);
-    return res.status(200).send({ ok: true, data, total });
+    const data = await FaqQuestion.find(query).sort({ order: 1, createdAt: 1 });
+    return res.status(200).send({ ok: true, data });
   } catch (error) {
     capture(error);
     return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
