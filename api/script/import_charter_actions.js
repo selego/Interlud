@@ -66,13 +66,13 @@ const normalizeLabel = (value) => normalizeText(value).normalize('NFD').replace(
 const NORMALIZED_WORKSHEETS = Object.fromEntries(Object.entries(CATEGORY_WORKSHEETS).map(([category, sheet]) => [normalizeText(category), sheet]));
 const NORMALIZED_OVERRIDES = Object.fromEntries(Object.entries(TERRITORY_OVERRIDES).map(([asana, evalud]) => [normalizeText(asana), evalud]));
 
-const worksheetForCategory = (category) => NORMALIZED_WORKSHEETS[normalizeText(category)] || null;
+const worksheetForCategory = (category) => (Object.hasOwn(NORMALIZED_WORKSHEETS, normalizeText(category)) ? NORMALIZED_WORKSHEETS[normalizeText(category)] : null);
 
 // Oui → true, Non → false, « A compléter » ou vide → null (la collectivité complète)
-const parseLudPlus = (value) => (normalizeLabel(value) in LUD_PLUS ? LUD_PLUS[normalizeLabel(value)] : null);
+const parseLudPlus = (value) => (Object.hasOwn(LUD_PLUS, normalizeLabel(value)) ? LUD_PLUS[normalizeLabel(value)] : null);
 
 // Statut Asana → statut d'action, undefined si inconnu
-const parseStatus = (value) => STATUSES[normalizeLabel(value)];
+const parseStatus = (value) => (Object.hasOwn(STATUSES, normalizeLabel(value)) ? STATUSES[normalizeLabel(value)] : undefined);
 
 // Colonne « Projects » : le territoire est le texte après [Territoire], jusqu'à la virgule suivante ou la fin
 const parseTerritory = (projects) => {
@@ -95,11 +95,12 @@ const cellText = (value) => {
   return '';
 };
 
-// Seules les bases sur la machine locale sont acceptées en écriture sans --allow-remote
+// Seule une base sur la machine locale est acceptée en écriture sans --allow-remote : un seul hôte, sans proxy
+// (la connexion est alors directe, sans découverte d'autres membres d'un replica set).
 const isLocalMongoUri = (uri) => {
-  const match = String(uri || '').match(/^mongodb:\/\/(?:[^@/]*@)?([^/?]+)/);
-  if (!match) return false;
-  return match[1].split(',').every((host) => ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host.replace(/:\d+$/, '').toLowerCase()));
+  const match = String(uri || '').match(/^mongodb:\/\/(?:[^@/]*@)?([^/?,]+)(?:\/[^?]*)?(?:\?(.*))?$/);
+  if (!match || /(^|&)proxy/i.test(match[2] || '')) return false;
+  return ['localhost', '127.0.0.1', '[::1]'].includes(match[1].replace(/:\d+$/, '').toLowerCase());
 };
 
 const mongoHosts = (uri) => (String(uri || '').match(/^mongodb(?:\+srv)?:\/\/(?:[^@/]*@)?([^/?]+)/) || [])[1] || '(URI illisible)';
@@ -143,7 +144,7 @@ const readCorrespondence = async (file) => {
 // Nom Evalud d'un territoire Asana, ou la raison pour laquelle il n'est pas rapproché
 const resolveTerritory = (territory, correspondence, overrides = NORMALIZED_OVERRIDES) => {
   const key = normalizeText(territory);
-  if (key in overrides) return overrides[key] ? { name: overrides[key], source: 'surcharge du script' } : { reason: 'cas particulier non tranché (surcharge du script)' };
+  if (Object.hasOwn(overrides, key)) return overrides[key] ? { name: overrides[key], source: 'surcharge du script' } : { reason: 'cas particulier non tranché (surcharge du script)' };
   const entry = correspondence[key];
   if (!entry) return { reason: 'territoire absent du fichier de correspondance' };
   if (entry.correction === '?')
@@ -205,7 +206,9 @@ async function main() {
   const correspondence = await readCorrespondence(args.correspondance);
   const rows = await readActions(args.actions);
 
-  await mongoose.connect(args.uri);
+  // Aucune création automatique de collection ni d'index : la simulation n'écrit rien. directConnection : pas de découverte
+  // d'autres serveurs quand l'écriture est limitée à la base locale.
+  await mongoose.connect(args.uri, { autoCreate: false, autoIndex: false, ...(args.allowRemote ? {} : { directConnection: true }) });
   console.log(`Connecté à ${mongoose.connection.host}:${mongoose.connection.port}/${mongoose.connection.name}`);
 
   const collectivitiesByName = {};
@@ -253,11 +256,6 @@ async function main() {
       reject('identifiant Asana manquant');
       continue;
     }
-    if (seenTaskIds.has(r.asana_task_id)) {
-      reject('doublon (identifiant Asana déjà lu)');
-      continue;
-    }
-    seenTaskIds.add(r.asana_task_id);
     if (!territory) {
       reject('territoire absent de la colonne Projects');
       continue;
@@ -285,6 +283,11 @@ async function main() {
       reject(`statut inconnu : « ${r.status} »`);
       continue;
     }
+    if (seenTaskIds.has(r.asana_task_id)) {
+      reject('doublon (identifiant Asana déjà importé par une ligne précédente)');
+      continue;
+    }
+    seenTaskIds.add(r.asana_task_id);
 
     t.imported++;
     if (sheet) {
@@ -389,9 +392,12 @@ async function main() {
   }
 
   console.log(`\nÉcriture de ${docs.length} actions de charte sur ${mongoose.connection.host}:${mongoose.connection.port}/${mongoose.connection.name}…`);
-  await CharterAction.init();
-  const result = docs.length ? await CharterAction.bulkWrite(docs.map(buildUpsert), { ordered: false }) : { upsertedCount: 0, modifiedCount: 0, matchedCount: 0 };
-  console.log(`Créées : ${result.upsertedCount}, mises à jour : ${result.modifiedCount}, inchangées : ${result.matchedCount - result.modifiedCount}`);
+  await CharterAction.createIndexes();
+  // Seules les lignes nouvelles ou modifiées sont écrites : une relance à l'identique ne change rien (ni updatedAt).
+  const existing = Object.fromEntries((await CharterAction.find({ asana_task_id: { $in: docs.map((d) => d.asana_task_id) } })).map((e) => [e.asana_task_id, e]));
+  const toWrite = docs.filter((d) => !existing[d.asana_task_id] || Object.keys(d).some((k) => (existing[d.asana_task_id][k] ?? null) !== (d[k] ?? null)));
+  const result = toWrite.length ? await CharterAction.bulkWrite(toWrite.map(buildUpsert), { ordered: false }) : { upsertedCount: 0, modifiedCount: 0 };
+  console.log(`Créées : ${result.upsertedCount}, mises à jour : ${result.modifiedCount}, inchangées : ${docs.length - toWrite.length}`);
   console.log(`Total en base : ${await CharterAction.countDocuments({})}`);
   await mongoose.disconnect();
 }
