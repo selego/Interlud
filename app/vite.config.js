@@ -25,7 +25,14 @@ export default defineConfig({
   },
   build: {
     minify: true,
-    outDir: 'build'
+    outDir: 'build',
+    rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        // Maquette temporaire, hors application connectée : build/maquettes/okrqqgmey9zhdjyj/index.html
+        maquette: path.resolve(__dirname, 'maquettes/okrqqgmey9zhdjyj/index.html')
+      }
+    }
   },
   esbuild: {
     loader: 'jsx',

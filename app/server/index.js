@@ -17,6 +17,16 @@ app.use((req, res, next) => {
   next();
 });
 app.use(compression());
+
+// Maquette temporaire : page statique non indexée, servie hors du SPA
+app.use('/maquettes/', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
+app.get(['/maquettes/okrqqgmey9zhdjyj', '/maquettes/okrqqgmey9zhdjyj/'], (req, res) => {
+  res.sendFile(path.join(__dirname, '../build/maquettes/okrqqgmey9zhdjyj/index.html'));
+});
+
 app.use(express.static(path.resolve(__dirname, '../build'), { index: false }));
  
 app.route('*').all((req, res) => {
