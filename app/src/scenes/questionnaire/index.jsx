@@ -35,8 +35,11 @@ const toDraft = (question, answer) => {
   const value = answer?.value?.[question.type]
   // Une option retirée par l'admin n'est plus une réponse
   if (question.type === "checkbox") return (question.value_possibilities || []).filter((option) => (value || []).includes(option))
-  if (question.type === "radio") return (question.value_possibilities || []).includes(value) ? value : ""
-  if (question.type === "number") return value === null || value === undefined ? "" : String(value).replace(".", ",")
+  // L'API enregistre la réponse sans les espaces autour : on retrouve l'option telle que l'admin l'a saisie
+  if (question.type === "radio") return (question.value_possibilities || []).find((option) => option.trim() === String(value ?? "").trim()) ?? ""
+  // Écriture décimale, jamais exponentielle (1e-7), pour rester acceptée par la validation
+  if (question.type === "number")
+    return value === null || value === undefined ? "" : value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }).replace(".", ",")
   return value ?? ""
 }
 
