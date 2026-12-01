@@ -143,13 +143,18 @@ function InfoTab({ indicator, setIndicator }) {
     }
   }
 
+  // Pas de double enregistrement sur un double-clic : bouton désactivé pendant l'envoi
+  const [isSaving, setIsSaving] = useState(false)
   const handleSave = async () => {
     try {
+      setIsSaving(true)
       const { ok, data, code } = await api.put(`/indicator/${indicator._id}`, indicator);
       if (!ok) return toast.error(code || "Une erreur est survenue")
       toast.success("Indicateur sauvegardé !")
     } catch (error) {
       toast.error(error || "Une erreur est survenue")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -309,9 +314,10 @@ function InfoTab({ indicator, setIndicator }) {
           
           <button 
             onClick={handleSave} 
-            className="button-primary inline-flex items-center gap-2"
+            disabled={isSaving}
+            className="button-primary inline-flex items-center gap-2 disabled:opacity-60"
           >
-            Enregistrer
+            {isSaving ? "Enregistrement..." : "Enregistrer"}
           </button>
         </div>
       </div>

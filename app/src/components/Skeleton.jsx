@@ -1,7 +1,8 @@
 import React from "react"
 
 // Bloc gris animé affiché à la place d'un contenu en cours de chargement (même emprise que le contenu final)
-const Skeleton = ({ className = "" }) => <div aria-hidden="true" className={`animate-pulse rounded-md bg-gray-200 ${className}`} />
+// <span> en bloc : utilisable aussi dans un texte (<p>) sans imbrication invalide
+const Skeleton = ({ className = "" }) => <span aria-hidden="true" className={`block animate-pulse rounded-md bg-gray-200 ${className}`} />
 
 // Lignes d'un tableau en cours de chargement : à placer dans le <tbody>, sous les vrais en-têtes
 export const SkeletonRows = ({ rows = 5, cols = 4 }) =>

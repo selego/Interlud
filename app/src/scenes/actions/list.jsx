@@ -35,6 +35,8 @@ export default function List() {
 
   const fetchActions = async () => {
     if (!collectivity?._id) return;
+    // Résultat précédent périmé dès qu'une nouvelle recherche part : chargement plutôt qu'un état vide trompeur
+    setActions(null)
     try {
       const { ok, data, code} = await api.post("/action/search", { collectivity_id: collectivity._id, ...filters })
       if (!ok) return toast.error(code || "Une erreur est survenue")
@@ -81,7 +83,7 @@ export default function List() {
             </button>
           )}
         </div>
-        <AddActionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
+        <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
       </div>
     )
 
@@ -223,7 +225,7 @@ export default function List() {
           ])}
         </tbody>
       </table>
-      <AddActionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
+      <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
     </div>
   )
 }

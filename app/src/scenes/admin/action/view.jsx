@@ -13,6 +13,8 @@ export default function View() {
   const [parentActions, setParentActions] = useState([])
   const [collectivities, setCollectivities] = useState([])
   const [deleting, setDeleting] = useState(false)
+  // Pas de double enregistrement sur un double-clic : boutons désactivés pendant l'envoi
+  const [isSaving, setIsSaving] = useState(false)
   const [nameError, setNameError] = useState("")
   // Nom chargé : une action au nom plus ancien reste modifiable tant que son nom ne change pas
   const [savedName, setSavedName] = useState("")
@@ -95,6 +97,7 @@ export default function View() {
       if (error) return setNameError(error)
     }
     try {
+      setIsSaving(true)
       const { ok, data, code } = await api.put(`/action/${id}`, action);
       if (ACTION_NAME_ERRORS.includes(code)) return setNameError(code)
       if (!ok) return toast.error(code || "Une erreur est survenue")
@@ -102,6 +105,8 @@ export default function View() {
       toast.success("Action sauvegardée !")
     } catch (error) {
       toast.error(error || "Une erreur est survenue")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -122,9 +127,10 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
   )
@@ -177,9 +183,10 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
           </div>
@@ -468,9 +475,10 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
           </div>

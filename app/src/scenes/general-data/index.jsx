@@ -27,7 +27,7 @@ export default function Index() {
   const [activeSituation, setActiveSituation] = useState(null)
   const [activeYear, setActiveYear] = useState(null)
   const [stats, setStats] = useState(null)
-  const [isStatsLoading, setIsStatsLoading] = useState(false)
+  const [isStatsLoading, setIsStatsLoading] = useState(true)
 
   const activeConfigAction = configActions[activeConfigIndex]
   const situationYears = stats?.situationYears || {}
@@ -93,7 +93,10 @@ export default function Index() {
     setActiveYear(null)
   }, [activeConfigIndex])
 
-  if (isConfigLoading) {
+  // Sans collectivité sélectionnée ni en cours de chargement (UserLayout), aucune recherche ne part : état vide
+  const isCollectivityLoading = !collectivity && (localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
+
+  if (isConfigLoading && (collectivity || isCollectivityLoading)) {
     return (
       <div className="min-h-screen p-8">
         <div className="max-w-7xl mx-auto">
@@ -166,7 +169,7 @@ export default function Index() {
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2 text-sm min-h-[32px]">
               {/* Pas de « 0 % » trompeur pendant le chargement des statistiques */}
-              {!stats || isStatsLoading ? (
+              {isStatsLoading ? (
                 <Skeleton className="h-5 w-36" />
               ) : (
                 <>
