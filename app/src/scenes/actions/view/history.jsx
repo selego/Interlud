@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { PRIORITY_LABELS } from "@/utils/constants"
+import { formatDateFr } from "@/utils"
 
 const formatDate = dateString => {
   if (!dateString) return "-"
@@ -14,8 +16,63 @@ const formatDate = dateString => {
   })
 }
 
-const formatValue = value => {
+const MODEL_LABELS = {
+  action: "Action",
+  indicator_value: "Indicateur",
+  indicator: "Indicateur"
+}
+
+const OPERATION_LABELS = {
+  add: "Ajout",
+  update: "Modification",
+  delete: "Suppression",
+  duplicate: "Duplication",
+  add_previsionnel: "Ajout du fichier prévisionnel",
+  add_expost: "Ajout du fichier ex-post",
+  remove_previsionnel: "Suppression du fichier prévisionnel",
+  remove_expost: "Suppression du fichier ex-post"
+}
+
+const FIELD_LABELS = {
+  value: "valeur",
+  initially_filled: "indicateur renseigné",
+  comment: "commentaire",
+  name: "nom",
+  description: "description",
+  status: "statut",
+  priority: "priorité",
+  pilote: "pilote",
+  pilote_description: "précision sur le pilote",
+  partners: "partenaires",
+  partners_description: "précision sur les partenaires",
+  budget_costs: "budget",
+  budget_description: "précision sur le budget",
+  financial_aid: "aides financières",
+  financial_aid_description: "précision sur les aides financières",
+  is_subsidized_by_program: "subventionné par le programme",
+  is_draft: "brouillon",
+  date_start: "date de début",
+  date_end: "date de fin",
+  blocked_reason: "raison du blocage",
+  step_description: "étape en cours",
+  related_initiatives: "initiatives liées",
+  exel_files_prev: "fichier prévisionnel",
+  excel_files_expost: "fichier ex-post"
+}
+
+// Libellés des valeurs codées, par champ (les valeurs stockées restent inchangées)
+const VALUE_LABELS = {
+  priority: PRIORITY_LABELS,
+  status: { upcoming: "À venir", in_progress: "En cours", blocked: "À l'arrêt", completed: "Complétée", no_status: "Nouvelle" },
+  pilote: { epci: "EPCI", acteur_economique: "Acteur économique", autres: "Autres" },
+  partners: { epci: "EPCI", acteur_economique: "Acteur économique", autres: "Autres" }
+}
+
+const formatValue = (value, log) => {
   if (value === null || value === undefined || value === "") return "vide"
+  if (typeof value === "boolean") return value ? "Oui" : "Non"
+  if (log?.type_value === "date") return formatDateFr(value)
+  if (VALUE_LABELS[log?.field]?.[value]) return VALUE_LABELS[log.field][value]
   if (typeof value === "object") return JSON.stringify(value)
   if (typeof value === "number") return value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })
   return String(value)
@@ -73,25 +130,25 @@ export default function History({ action, onSave }) {
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
                     <span className={`px-2 py-1 text-xs font-medium rounded bg-gray-100 text-gray-800`}>
-                      {log.model_name}
+                      {MODEL_LABELS[log.model_name] || log.model_name}
                     </span>
                     <span className="font-semibold text-gray-900">{log.name || "Entité inconnue"}</span>
                   </div>
                   <div className="text-sm text-gray-600">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="font-medium text-gray-700">{log.operation} - {log.field}:</span>
+                      <span className="font-medium text-gray-700">{OPERATION_LABELS[log.operation] || log.operation}{log.field ? ` – ${FIELD_LABELS[log.field] || log.field}` : ""} :</span>
                       {log.operation === "update" && (
                         <>
-                          <span className="text-red-600 line-through">{formatValue(log.previous_value?.[log.type_value])}</span>
+                          <span className="text-red-600 line-through">{formatValue(log.previous_value?.[log.type_value], log)}</span>
                           <span className="text-gray-400">→</span>
-                          <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value])}</span>
+                          <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value], log)}</span>
                         </>
                       )}
                       {log.operation === "add" && (
-                        <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value])} (ajouté)</span>
+                        <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value], log)} (ajouté)</span>
                       )}
                       {log.operation === "delete" && (
-                        <span className="text-red-600 font-medium">{formatValue(log.previous_value?.[log.type_value])} (supprimé)</span>
+                        <span className="text-red-600 font-medium">{formatValue(log.previous_value?.[log.type_value], log)} (supprimé)</span>
                       )}
                     </div>
                     {log.source && (

@@ -4,6 +4,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import Loader from "@/components/loader"
+import { formatDateFr } from "@/utils"
 import { areResultsHidden } from "@/utils/results"
 import ProgressCircle from "@/components/ProgressCircle"
 import SirenMissingAlert from "@/components/SirenMissingAlert"
@@ -156,7 +157,7 @@ export default function Index() {
                 <>
                   <span className="text-gray-300">·</span>
                   <span className="text-gray-600">
-                    MAJ le <strong>{new Date(activeConfigAction.last_modif_date).toLocaleDateString()}</strong>
+                    MAJ le <strong>{formatDateFr(activeConfigAction.last_modif_date)}</strong>
                     {(activeConfigAction.last_modif_by_name || activeConfigAction.last_modif_by_email) && (
                       <> par <strong>{activeConfigAction.last_modif_by_name || activeConfigAction.last_modif_by_email}</strong></>
                     )}

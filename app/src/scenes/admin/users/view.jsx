@@ -169,8 +169,8 @@ function UserInfoTab({ user, setUser }) {
             value={user.role}
             onChange={(value) => setUser({ ...user, role: value })}
             options={[
-              { value: "admin", label: "Admin" },
-              { value: "user", label: "User" },
+              { value: "admin", label: "Administrateur" },
+              { value: "user", label: "Utilisateur" },
               { value: "economic_actor", label: "Acteur économique" }
             ]}
           />

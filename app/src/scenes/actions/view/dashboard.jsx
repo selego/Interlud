@@ -773,7 +773,9 @@ export default function Dashboard({ action }) {
             <p className="text-sm text-gray-500 mt-2">
               Période d'observation :{" "}
               <span className="font-medium text-gray-700">
-                {action.date_start ? new Date(action.date_start).getFullYear() : "—"} – {action.date_end ? new Date(action.date_end).getFullYear() : "—"}
+                {action.date_start || action.date_end
+                  ? `${action.date_start ? new Date(action.date_start).getFullYear() : "—"} – ${action.date_end ? new Date(action.date_end).getFullYear() : "—"}`
+                  : "Non renseignée"}
               </span>
             </p>
           </div>
