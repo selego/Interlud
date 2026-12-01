@@ -2,7 +2,7 @@ import { useState, useEffect } from "react"
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import { PRIORITY_LABELS } from "@/utils/constants"
-import { formatDateFr } from "@/utils"
+import { formatDateFr, formatNumberFr } from "@/utils"
 
 const formatDate = dateString => {
   if (!dateString) return "-"
@@ -57,7 +57,8 @@ const FIELD_LABELS = {
   step_description: "étape en cours",
   related_initiatives: "initiatives liées",
   exel_files_prev: "fichier prévisionnel",
-  excel_files_expost: "fichier ex-post"
+  excel_files_expost: "fichier ex-post",
+  visible_for_economic_actors: "visible pour les acteurs économiques"
 }
 
 // Libellés des valeurs codées, par champ (les valeurs stockées restent inchangées)
@@ -68,10 +69,15 @@ const VALUE_LABELS = {
   partners: { epci: "EPCI", acteur_economique: "Acteur économique", autres: "Autres" }
 }
 
+const DATE_FIELDS = ["date_start", "date_end"]
+const AMOUNT_FIELDS = ["budget_costs", "financial_aid"]
+
 const formatValue = (value, log) => {
   if (value === null || value === undefined || value === "") return "vide"
   if (typeof value === "boolean") return value ? "Oui" : "Non"
-  if (log?.type_value === "date") return formatDateFr(value)
+  // Première saisie d'une date ou d'un montant : le journal la stocke en texte
+  if (log?.type_value === "date" || DATE_FIELDS.includes(log?.field)) return formatDateFr(value)
+  if (AMOUNT_FIELDS.includes(log?.field) && !isNaN(Number(value))) return formatNumberFr(value)
   if (VALUE_LABELS[log?.field]?.[value]) return VALUE_LABELS[log.field][value]
   if (typeof value === "object") return JSON.stringify(value)
   if (typeof value === "number") return value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })
@@ -82,7 +88,8 @@ const formatSource = source => ({
   'manual': 'Manuel',
   'import_excel': 'Import Excel',
   'default_value': 'Valeur par défaut',
-  'synchronization': 'Synchronisation'
+  'synchronization': 'Synchronisation',
+  'restore': 'Restauration'
 }[source] || source || '-')
 
 export default function History({ action, onSave }) {
