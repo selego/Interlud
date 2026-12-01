@@ -10,7 +10,7 @@ import { ACCOUNT_INACTIVE_CODE } from "../utils/constants"
 const handleInactiveAccount = (response, res) => {
   if (response.status !== 401 || res?.code !== ACCOUNT_INACTIVE_CODE) return
   API.removeToken()
-  fetch(`${apiURL}/user/logout`, { mode: "cors", method: "POST", credentials: "include" }).catch(() => {})
+  API.post("/user/logout").catch(() => {})
   const { setUser, setCollectivity, setEconomicActor, setActionRights } = store.getState()
   setUser(null)
   setCollectivity(null)
@@ -151,6 +151,7 @@ class api {
           body: typeof body === "string" ? body : JSON.stringify(body)
         })
 
+        if (response.status === 401) handleInactiveAccount(response, await response.clone().json().catch(() => null))
         if (response.status !== 200) {
           return reject(response)
         }
