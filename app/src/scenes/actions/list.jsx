@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import Select from "@/components/Select"
@@ -32,14 +32,17 @@ export default function List() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ pilote: "", budget_min: "", budget_max: "" })
   const { collectivity, user } = useStore()
+  // Filtres de la recherche dont le résultat est affiché : l'écran « Créez votre première action » ne dépend pas
+  // des filtres en cours de saisie (pas de bascule ni de perte des filtres pendant la nouvelle recherche)
+  const resultFilters = useRef(filters)
 
   const fetchActions = async () => {
     if (!collectivity?._id) return;
-    // Résultat précédent périmé dès qu'une nouvelle recherche part : chargement plutôt qu'un état vide trompeur
-    setActions(null)
+    const requestFilters = filters
     try {
       const { ok, data, code} = await api.post("/action/search", { collectivity_id: collectivity._id, ...filters })
       if (!ok) return toast.error(code || "Une erreur est survenue")
+      resultFilters.current = requestFilters
       setActions(data)
     } catch (error) {
       toast.error(error.message || "Une erreur est survenue")
@@ -63,7 +66,7 @@ export default function List() {
   const isAdmin = user.role === "admin" || user.collectivities.some((c) => c.id === collectivity._id && c.role === "admin")
 
   // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé
-  if (actions?.length === 0 && !filters.pilote && !filters.budget_min && !filters.budget_max)
+  if (actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max)
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>

@@ -2,7 +2,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import { useState, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
 import { SkeletonRows } from "@/components/Skeleton"
@@ -25,6 +25,7 @@ export default function List() {
   const [users, setUsers] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const { collectivity, user } = useStore()
+  const [searchParams] = useSearchParams()
 
   const fetchUsers = async () => {
     if (!collectivity?._id) return
@@ -42,7 +43,7 @@ export default function List() {
   }, [collectivity])
 
   // La collectivité du store arrive après le user (UserLayout) : tant qu'elle peut encore arriver, on affiche le chargement
-  const isCollectivityLoading = !collectivity && (localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
+  const isCollectivityLoading = !collectivity && (searchParams.get("collectivityId") || localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
 
   if (!collectivity && !isCollectivityLoading) {
     return (

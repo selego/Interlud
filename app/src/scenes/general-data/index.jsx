@@ -94,7 +94,7 @@ export default function Index() {
   }, [activeConfigIndex])
 
   // Sans collectivité sélectionnée ni en cours de chargement (UserLayout), aucune recherche ne part : état vide
-  const isCollectivityLoading = !collectivity && (localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
+  const isCollectivityLoading = !collectivity && (searchParams.get("collectivityId") || localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
 
   if (isConfigLoading && (collectivity || isCollectivityLoading)) {
     return (
