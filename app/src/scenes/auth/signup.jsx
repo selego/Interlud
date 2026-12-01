@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 
 import store from "@/services/store"
 import api from "@/services/api"
+import DesktopRecommendation from "@/components/DesktopRecommendation"
 
 const validatePassword = (password) =>
   password.length >= 12 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password) && !/\s/.test(password)
@@ -62,6 +63,8 @@ export default () => {
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Créer un compte</h2>
           <p className="text-sm text-gray-600">Rejoignez InTerLUD+ dès maintenant</p>
         </div>
+
+        <DesktopRecommendation />
 
         <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
           <div className="space-y-2">

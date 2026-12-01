@@ -4,6 +4,7 @@ import store from "@/services/store"
 import toast from "react-hot-toast"
 import api from "@/services/api"
 import { apiURL } from "@/config"
+import DesktopRecommendation from "@/components/DesktopRecommendation"
 
 export default () => {
   const [values, setValues] = useState({ email: "", password: "" })
@@ -41,6 +42,8 @@ export default () => {
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Connexion</h2>
           <p className="text-sm text-gray-600">Accédez à votre espace InTerLUD+</p>
         </div>
+
+        <DesktopRecommendation />
 
         <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
           <form
