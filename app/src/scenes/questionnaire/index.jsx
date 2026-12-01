@@ -33,7 +33,9 @@ const groupBySection = (questions) => {
 // Valeur affichée dans le champ, à partir de la réponse enregistrée
 const toDraft = (question, answer) => {
   const value = answer?.value?.[question.type]
+  // Une option retirée par l'admin n'est plus une réponse
   if (question.type === "checkbox") return (question.value_possibilities || []).filter((option) => (value || []).includes(option))
+  if (question.type === "radio") return (question.value_possibilities || []).includes(value) ? value : ""
   if (question.type === "number") return value === null || value === undefined ? "" : String(value).replace(".", ",")
   return value ?? ""
 }
@@ -213,6 +215,7 @@ function Steps({ questions, answers, setAnswers }) {
   const saveStep = async () => {
     setSaving(true)
     try {
+      let changed = false
       for (const question of steps[step].questions) {
         const saved = toApiValue(
           question,
@@ -225,8 +228,9 @@ function Steps({ questions, answers, setAnswers }) {
         const { ok, data } = await api.put(`/economic_actor_answer/mine/${question._id}`, { value: { [question.type]: toApiValue(question, draft[question._id]) } })
         if (!ok) return false
         setAnswers((prev) => [...prev.filter((a) => a.question_id !== data.question_id), data])
+        changed = true
       }
-      setLastSaved(new Date())
+      if (changed) setLastSaved(new Date())
       return true
     } catch (error) {
       return false
@@ -268,7 +272,7 @@ function Steps({ questions, answers, setAnswers }) {
         <p className="mt-3">
           {view === "later"
             ? "Vous pourrez reprendre quand vous voulez depuis l'onglet « Questionnaire » : vous retrouverez vos réponses à la première étape incomplète."
-            : "Toutes les questions obligatoires ont une réponse. La collectivité voit toujours la dernière version de vos réponses : vous pouvez les modifier à tout moment."}
+            : "Toutes les questions obligatoires ont une réponse. Vous pouvez modifier vos réponses à tout moment."}
         </p>
         <div className="mt-8">
           <button type="button" className={BUTTON_CLASS} onClick={() => (view === "later" ? goTo(step) : goTo(steps.length))}>
@@ -369,7 +373,8 @@ function Steps({ questions, answers, setAnswers }) {
           <span className="sr-only">astérisque</span> sont obligatoires.
         </p>
 
-        <div className="mt-2">
+        {/* Champs figés pendant l'enregistrement : une saisie en cours de requête ne serait pas envoyée */}
+        <fieldset disabled={saving} className="mt-2">
           {steps[step].questions.map((question) => (
             <div key={question._id} className={`pt-8 ${errors.some((e) => e.question._id === question._id) ? "border-l-4 border-[#CE0500] pl-4 -ml-5" : ""}`}>
               <QuestionField
@@ -380,7 +385,7 @@ function Steps({ questions, answers, setAnswers }) {
               />
             </div>
           ))}
-        </div>
+        </fieldset>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-10 pt-6 border-t border-[#EEF1F0]">
           <button type="button" className={BUTTON_CLASS} disabled={saving} onClick={() => submit("next")}>

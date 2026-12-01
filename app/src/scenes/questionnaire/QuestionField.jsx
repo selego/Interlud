@@ -5,7 +5,8 @@ const INPUT_CLASS = "border rounded-lg bg-white px-3 py-2.5 text-base leading-sn
 
 export default function QuestionField({ question, value, error, onChange }) {
   const id = `q-${question._id}`
-  const describedBy = [question.description && `${id}-hint`, error && `${id}-err`].filter(Boolean).join(" ") || undefined
+  const describedBy =
+    [question.description && `${id}-hint`, question.type === "number" && question.value_unit && `${id}-unit`, error && `${id}-err`].filter(Boolean).join(" ") || undefined
 
   const label = (
     <>
@@ -89,7 +90,11 @@ export default function QuestionField({ question, value, error, onChange }) {
             onChange={(e) => onChange(e.target.value)}
             className={`${INPUT_CLASS} w-32 text-right tabular-nums ${error ? "border-[#CE0500]" : "border-[#8A9A95]"}`}
           />
-          {question.value_unit && <span className="text-[15px] text-[#4F6059]">{question.value_unit}</span>}
+          {question.value_unit && (
+            <span id={`${id}-unit`} className="text-[15px] text-[#4F6059]">
+              {question.value_unit}
+            </span>
+          )}
         </div>
       ) : (
         <textarea
