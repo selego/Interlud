@@ -45,6 +45,9 @@ describe("Script d'import : règles de conversion", () => {
     assert.equal(parseStatus('Validé.e / Terminé.e'), 'completed');
     assert.equal(parseStatus('Abandonné'), undefined);
     assert.equal(parseStatus(''), undefined);
+    assert.equal(parseStatus('constructor'), undefined);
+    assert.equal(parseLudPlus('constructor'), null);
+    assert.equal(worksheetForCategory('constructor'), null);
   });
 
   test('territoire : texte après [Territoire], jusqu’à la virgule suivante ou la fin', () => {
@@ -82,6 +85,8 @@ describe("Script d'import : règles de conversion", () => {
     assert.equal(isLocalMongoUri('mongodb://localhost:27017,db.example.net:27017/evalud'), false);
     assert.equal(isLocalMongoUri('mongodb://localhost.example.net/evalud'), false);
     assert.equal(isLocalMongoUri(''), false);
+    assert.equal(isLocalMongoUri('mongodb://localhost:27017,localhost:27018/evalud'), false);
+    assert.equal(isLocalMongoUri('mongodb://localhost:27017/evalud?proxyHost=proxy.example.net'), false);
   });
 
   test("upsert par identifiant Asana, sans toucher l'action créée", () => {
