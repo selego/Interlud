@@ -260,6 +260,14 @@ export default function Header() {
               },
               text: "Paramètres"
             },
+            // Le parcours « rejoindre » n'existe que pour les acteurs publics et économiques (pas l'admin plateforme)
+            user.role !== "admin" && {
+              iconId: "fr-icon-add-line",
+              linkProps: {
+                to: "/collectivity/join"
+              },
+              text: "Rejoindre une collectivité"
+            },
             {
               iconId: "fr-icon-message-2-line",
               linkProps: {
@@ -334,7 +342,7 @@ export default function Header() {
                           {openQuickAccessDropdown === index && (
                             <div className="absolute top-9 right-0 min-w-[12rem] w-max bg-white border border-gray-200 rounded-md shadow-lg z-50">
                               <ul className="py-1">
-                                {item.menuItems.map((subItem, subIndex) => (
+                                {item.menuItems.filter(Boolean).map((subItem, subIndex) => (
                                   <li key={subIndex}>
                                     {subItem.buttonProps ? (
                                       <button {...subItem.buttonProps} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center">
