@@ -23,7 +23,7 @@ export default function View() {
       }
       setEconomicActor(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
       navigate("/admin/economic-actors")
     } finally {
       setLoading(false)

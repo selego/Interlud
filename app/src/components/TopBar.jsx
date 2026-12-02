@@ -21,6 +21,7 @@ const ProfileMenu = () => {
   const handleLogout = async () => {
     setUser(null)
     api.removeToken()
+    localStorage.removeItem("selectedCollectivityId")
     navigate("/auth")
   }
 

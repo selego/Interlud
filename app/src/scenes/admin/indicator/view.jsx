@@ -4,6 +4,9 @@ import { FiInfo, FiBarChart2, FiSave, FiTrash2, FiArrowLeft } from "react-icons/
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import Select from "@/components/Select"
+import { SkeletonList } from "@/components/Skeleton"
+import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 
 export default function View() {
   const navigate = useNavigate();
@@ -22,19 +25,30 @@ export default function View() {
       linked_action_name: ""
     });
 
+    // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
+    const [loadFailed, setLoadFailed] = useState(false)
+
     const getIndicator = async () => {
+      setLoadFailed(false)
       try {
         const { ok, data, code } = await api.get(`/indicator/${id}`);
-        if (!ok) return toast.error(code || "Une erreur est survenue")
+        if (!ok) {
+          setLoadFailed(true)
+          return toast.error(code || "Une erreur est survenue")
+        }
         setIndicator(data)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        setLoadFailed(true)
+        toast.error(error?.code || "Une erreur est survenue")
       }
     };
 
     useEffect(() => {
         getIndicator()
     }, [id])
+
+  // Formulaire vide tant que l'indicateur n'est pas chargé : chargement, pour ne pas enregistrer des champs vides par erreur
+  if (!indicator._id) return loadFailed ? <LoadError onRetry={getIndicator} backTo="/admin/indicator" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">            
@@ -112,7 +126,7 @@ function InfoTab({ indicator, setIndicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setPrincipalCategories(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -122,7 +136,7 @@ function InfoTab({ indicator, setIndicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setSubCategories(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -134,17 +148,22 @@ function InfoTab({ indicator, setIndicator }) {
       toast.success("Indicateur supprimé !")
       navigate("/admin/indicator")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
+  // Pas de double enregistrement sur un double-clic : bouton désactivé pendant l'envoi
+  const [isSaving, setIsSaving] = useState(false)
   const handleSave = async () => {
     try {
+      setIsSaving(true)
       const { ok, data, code } = await api.put(`/indicator/${indicator._id}`, indicator);
       if (!ok) return toast.error(code || "Une erreur est survenue")
       toast.success("Indicateur sauvegardé !")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -304,9 +323,10 @@ function InfoTab({ indicator, setIndicator }) {
           
           <button 
             onClick={handleSave} 
-            className="button-primary inline-flex items-center gap-2"
+            disabled={isSaving}
+            className="button-primary inline-flex items-center gap-2 disabled:opacity-60"
           >
-            Enregistrer
+            {isSaving ? "Enregistrement..." : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -315,7 +335,8 @@ function InfoTab({ indicator, setIndicator }) {
 }
 
 function ValueIndicator({ indicator }) {
-  const [valueIndicators, setValueIndicators] = useState([])
+  // null tant que la recherche n'a pas répondu : « aucune valeur » seulement une fois le chargement terminé
+  const [valueIndicators, setValueIndicators] = useState(null)
 
   const fetchValueIndicators = async () => {
     try {
@@ -323,7 +344,10 @@ function ValueIndicator({ indicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setValueIndicators(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setValueIndicators((current) => current ?? [])
     }
   }
 
@@ -344,6 +368,8 @@ function ValueIndicator({ indicator }) {
     }
     return actualValue;
   };
+
+  if (!valueIndicators) return <SkeletonList rows={3} />
 
   if (valueIndicators.length === 0) {
     return (

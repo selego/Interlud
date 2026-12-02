@@ -48,7 +48,8 @@ class api {
 
         const res = await response.json()
         handleInactiveAccount(response, res)
-        resolve(res)
+        // Statut HTTP joint à la réponse (ex. 404 : ressource supprimée)
+        resolve({ ...res, status: response.status })
       } catch (e) {
         reject(e)
       }
