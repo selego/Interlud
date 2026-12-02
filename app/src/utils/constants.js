@@ -11,3 +11,18 @@ export const SITUATION_TYPES = {
   EXPOST: "expost"
 };
 
+
+// Libellés affichés des priorités d'action (valeurs stockées : high / medium / low)
+export const PRIORITY_LABELS = {
+  high: "Haute",
+  medium: "Moyenne",
+  low: "Basse"
+};
+
+// Libellés affichés des types de valeur d'indicateur
+export const VALUE_TYPE_LABELS = {
+  number: "Nombre",
+  text: "Texte",
+  radio: "Choix unique",
+  checkbox: "Choix multiples"
+};

@@ -270,7 +270,7 @@ export default function View() {
                 </div>
               </div> */}
               <div>
-                <label className="block text-sm font-semibold mb-2">Parent Action liée</label>
+                <label className="block text-sm font-semibold mb-2">Action parente liée</label>
                 <div className="w-full input-primary bg-gray-50">
                   {action.action_parent_name || "Aucune action"}
                 </div>

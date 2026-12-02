@@ -118,7 +118,7 @@ export default function Completion({ action, onSave }) {
                 title="Visualiser les graphiques de cette action"
               >
                 <FiBarChart2 className="w-4 h-4" />
-                <span>Visualiser mes graphs</span>
+                <span>Visualiser mes graphiques</span>
               </button>
               )}
             </div>

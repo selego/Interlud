@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import api from "@/services/api";
 import toast from "react-hot-toast";
 import useStore from "@/services/store";
+import { formatDateTimeFr } from "@/utils";
 
 export default function Notification() {
   const { user } = useStore();
@@ -71,13 +72,13 @@ export default function Notification() {
                     {notification.message}
                   </p>
                   <span className="text-xs text-gray-500 ml-4 flex-shrink-0">
-                    {notification.createdAt.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    {formatDateTimeFr(notification.createdAt)}
                   </span>
                 </div>
                 
                 {notification.user_name && (
                   <p className="text-xs text-gray-500 mb-2">
-                    De: {notification.user_name}
+                    De : {notification.user_name}
                   </p>
                 )}
                 

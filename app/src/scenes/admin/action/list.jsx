@@ -6,6 +6,7 @@ import { SkeletonRows } from "@/components/Skeleton"
 import { FiChevronDown, FiCheck } from "react-icons/fi"
 import Select from "@/components/Select"
 import DebounceInput from "@/components/debounceInput"
+import { formatNumberFr } from "@/utils"
 
 const getStatusLabel = (status) => {
   if (status === "completed") return "Complétée"
@@ -243,7 +244,7 @@ export default function List() {
               <td className="px-6 py-4 text-sm text-gray-600 truncate max-w-xs">{action.collectivity_name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{getStatusLabel(action.status)}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{getPiloteLabel(action.pilote)}</td>
-              <td className="px-6 py-4 text-sm text-gray-600">{action.budget_costs != null ? `${action.budget_costs.toLocaleString()} €` : "-"}</td>
+              <td className="px-6 py-4 text-sm text-gray-600">{action.budget_costs != null ? `${formatNumberFr(action.budget_costs)} €` : "-"}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{action.is_subsidized_by_program ? "Oui" : "Non"}</td>
             </tr>
           ))}

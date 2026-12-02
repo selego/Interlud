@@ -209,8 +209,8 @@ function InfoTab({ indicator, setIndicator }) {
               options={[
                 { value: "number", label: "Nombre" },
                 { value: "text", label: "Texte" },
-                { value: "radio", label: "Radio" },
-                { value: "checkbox", label: "Checkbox" }
+                { value: "radio", label: "Choix unique" },
+                { value: "checkbox", label: "Choix multiples" }
               ]}
             />
           </div>

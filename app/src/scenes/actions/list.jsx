@@ -9,6 +9,8 @@ import useStore from "@/services/store"
 import { SkeletonList, SkeletonRows } from "@/components/Skeleton"
 import { areActionResultsHidden, areResultsHidden } from "@/utils/results"
 import { FiInfo } from "react-icons/fi"
+import { PRIORITY_LABELS } from "@/utils/constants"
+import { formatCalendarDateFr, formatNumberFr } from "@/utils"
 
 const getStatusLabel = (status) => {
   if (status === "completed") return "Complétée"
@@ -220,13 +222,13 @@ export default function List() {
                   {action.name}{action.instance_number > 1 ? ` (${action.instance_number})` : ''}
                   {action.is_draft ? <span className="ml-2 px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">Brouillon</span> : null}
                 </td>
-                <td className="px-6 py-4 text-sm text-gray-600">{action.priority}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{PRIORITY_LABELS[action.priority] || action.priority || "-"}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{getStatusLabel(action.status)}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{getPiloteLabel(action.pilote)}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{action.budget_costs != null ? `${action.budget_costs.toLocaleString()} €` : "-"}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{action.budget_costs != null ? `${formatNumberFr(action.budget_costs)} €` : "-"}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{action.is_subsidized_by_program ? "Oui" : "Non"}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{action.date_start ? new Date(action.date_start).toLocaleDateString() : "-"}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{action.date_end ? new Date(action.date_end).toLocaleDateString() : "-"}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{formatCalendarDateFr(action.date_start)}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{formatCalendarDateFr(action.date_end)}</td>
               </tr>
             )),
           ])}

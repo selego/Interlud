@@ -5,6 +5,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import { SkeletonRows } from "@/components/Skeleton"
 import Pagination from "@/components/pagination"
+import { VALUE_TYPE_LABELS } from "@/utils/constants"
 
 export default function List() {
   const navigate = useNavigate()
@@ -53,7 +54,7 @@ export default function List() {
             <tr key={indicator._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/indicator/${indicator._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{indicator.name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{indicator.value_unit}</td>
-              <td className="px-6 py-4 text-sm text-gray-600">{indicator.value_type}</td>
+              <td className="px-6 py-4 text-sm text-gray-600">{VALUE_TYPE_LABELS[indicator.value_type] || indicator.value_type}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{indicator.indicator_category_name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{indicator.indicator_sub_category_name}</td>
             </tr>
