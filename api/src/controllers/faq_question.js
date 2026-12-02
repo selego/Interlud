@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const passport = require('passport');
+const mongoose = require('mongoose');
 const FaqQuestion = require('../models/faq_question');
 const FAQ_DEFAULTS = require('../utils/faqDefaults');
 const ERROR_CODES = require('../utils/errorCodes');
@@ -60,29 +61,19 @@ router.post('/search', async (req, res) => {
 });
 
 // Enregistre la FAQ d'origine en base pour la rendre modifiable.
-// Idempotent : chaque question d'origine est identifiée par source_key (index unique) et n'est insérée que si elle manque.
-// Un double import simultané ne crée pas de doublon, et un import interrompu peut être relancé.
-const importDefaults = () =>
-  FaqQuestion.bulkWrite(
-    FAQ_DEFAULTS.map((item, index) => ({
-      updateOne: {
-        filter: { source_key: item.id },
-        update: { $setOnInsert: { source_key: item.id, question: item.question, answer: item.answer, category: item.category, featured: !!item.featured, order: index + 1 } },
-        upsert: true,
-      },
-    })),
-    { ordered: false },
-  );
-
+// Import d'un bloc dans une transaction (tout ou rien, nécessite un replica set) et seulement si la FAQ est vide :
+// un import déjà fait n'est pas refait. Deux imports simultanés : l'index unique sur source_key fait échouer le second,
+// la transaction est relancée, voit la FAQ non vide et n'insère rien.
 router.post('/import', passport.authenticate('admin', { session: false, failWithError: true }), async (req, res) => {
   try {
-    try {
-      await importDefaults();
-    } catch (error) {
-      // Deux imports simultanés : l'un des upserts peut buter sur l'index unique. Une seconde passe n'insère plus rien.
-      if (error.code !== 11000) throw error;
-      await importDefaults();
-    }
+    await FaqQuestion.init(); // index unique créé avant la première insertion
+    await mongoose.connection.transaction(async (session) => {
+      if (await FaqQuestion.exists({}).session(session)) return;
+      await FaqQuestion.insertMany(
+        FAQ_DEFAULTS.map((item, index) => ({ source_key: item.id, question: item.question, answer: item.answer, category: item.category, featured: !!item.featured, order: index + 1 })),
+        { session },
+      );
+    });
     const data = await FaqQuestion.find({}).sort({ order: 1, createdAt: 1 });
     return res.status(200).send({ ok: true, data });
   } catch (error) {

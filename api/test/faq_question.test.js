@@ -1,6 +1,6 @@
 /* eslint-env node */
-// Tests de la FAQ administrable : import idempotent de la FAQ d'origine, création refusée avant import, validation des champs.
-// Lancer : npm test (aucune connexion MongoDB nécessaire, le modèle est simulé en mémoire avec un index unique sur source_key).
+// Tests de la FAQ administrable : import de la FAQ d'origine en transaction (tout ou rien, une seule fois), création refusée avant import, validation des champs.
+// Lancer : npm test (aucune connexion MongoDB nécessaire, le modèle et la transaction sont simulés en mémoire, avec un index unique sur source_key).
 process.env.SECRET = 'test-secret';
 
 const { test, describe, before, after, beforeEach } = require('node:test');
@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 
 const User = require('../src/models/user');
 const FaqQuestion = require('../src/models/faq_question');
@@ -41,7 +42,12 @@ const chain = (rows) => {
 
 User.findOne = async (query) => Object.values(users).find((u) => u._id === query._id) || null;
 
-FaqQuestion.exists = async () => (store.length ? { _id: store[0]._id } : null);
+// exists() est attendu directement ou avec .session(session)
+FaqQuestion.exists = () => {
+  const run = () => (store.length ? { _id: store[0]._id } : null);
+  return { session: async () => run(), then: (resolve, reject) => Promise.resolve(run()).then(resolve, reject) };
+};
+FaqQuestion.init = async () => {};
 FaqQuestion.find = () => chain([...store].sort((a, b) => a.order - b.order));
 FaqQuestion.findOne = () => chain([...store].sort((a, b) => b.order - a.order)[0] || null);
 FaqQuestion.findById = async (id) => store.find((q) => q._id === id) || null;
@@ -55,21 +61,38 @@ FaqQuestion.create = async (body) => {
   store.push(doc);
   return doc;
 };
-// Upsert $setOnInsert avec index unique sur source_key, entrelacé entre requêtes concurrentes comme en base.
-FaqQuestion.bulkWrite = async (ops) => {
-  let duplicate = null;
-  for (const { updateOne } of ops) {
-    const key = updateOne.filter.source_key;
-    await tick();
-    if (store.some((q) => q.source_key === key)) continue;
-    await tick();
-    if (store.some((q) => q.source_key === key)) {
-      duplicate = Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
-      continue;
+
+// Transaction simulée : les insertions ne sont visibles qu'au commit (isolation), annulées en cas d'erreur (rollback),
+// et la transaction est relancée sur une erreur transitoire (conflit d'écriture), comme mongoose.connection.transaction().
+let failInsertAfter = null; // nombre d'insertions avant l'échec simulé de insertMany
+const activeSessions = new Set();
+mongoose.connection.transaction = async (fn) => {
+  for (;;) {
+    const session = { pending: [] };
+    activeSessions.add(session);
+    try {
+      const result = await fn(session);
+      store.push(...session.pending);
+      return result;
+    } catch (error) {
+      if (!error.errorLabels?.includes('TransientTransactionError')) throw error;
+    } finally {
+      activeSessions.delete(session);
     }
-    store.push(makeDoc({ ...updateOne.update.$setOnInsert, _id: newId() }));
   }
-  if (duplicate) throw duplicate;
+};
+// Index unique sur source_key, vérifié aussi contre les insertions non validées des autres transactions (conflit d'écriture)
+FaqQuestion.insertMany = async (docs, options) => {
+  assert.ok(options?.session?.pending, 'insertMany hors transaction');
+  for (const [index, data] of docs.entries()) {
+    if (index === failInsertAfter) throw new Error('échec simulé au milieu de insertMany');
+    await tick();
+    const others = [...activeSessions].filter((s) => s !== options.session).flatMap((s) => s.pending);
+    if ([...store, ...others].some((q) => q.source_key === data.source_key)) {
+      throw Object.assign(new Error('WriteConflict'), { code: 112, errorLabels: ['TransientTransactionError'] });
+    }
+    options.session.pending.push(makeDoc({ ...data, _id: newId() }));
+  }
 };
 
 // ---------- Serveur de test ----------
@@ -110,35 +133,45 @@ after(() => server.close());
 beforeEach(() => {
   nextId = 1;
   store = [];
+  failInsertAfter = null;
 });
 
 const sourceKeys = () => store.map((q) => q.source_key).filter(Boolean).sort();
 const defaultKeys = FAQ_DEFAULTS.map((item) => item.id).sort();
 
 describe("Import de la FAQ d'origine", () => {
-  test('double import simultané : aucune question en double', async () => {
+  test('double import simultané : exactement les questions d’origine, sans doublon', async () => {
     const [first, second] = await Promise.all([call('POST', '/faq_question/import', 'admin'), call('POST', '/faq_question/import', 'admin')]);
     assert.equal(first.status, 200);
     assert.equal(second.status, 200);
     assert.equal(store.length, FAQ_DEFAULTS.length);
     assert.deepEqual(sourceKeys(), defaultKeys);
+    assert.equal(second.body.data.length, FAQ_DEFAULTS.length);
   });
 
-  test('import relancé : rien n’est recréé', async () => {
-    assert.equal((await call('POST', '/faq_question/import', 'admin')).status, 200);
-    assert.equal((await call('POST', '/faq_question/import', 'admin')).status, 200);
-    assert.equal(store.length, FAQ_DEFAULTS.length);
-  });
-
-  test('reprise après un import partiel : seules les questions manquantes sont ajoutées, les modifications sont conservées', async () => {
-    FAQ_DEFAULTS.slice(0, 3).forEach((item, index) =>
-      store.push(makeDoc({ _id: newId(), source_key: item.id, question: index === 0 ? 'Question modifiée' : item.question, answer: item.answer, category: item.category, order: index + 1 })),
-    );
+  test('échec au milieu de l’import : transaction annulée, aucune question en base, FAQ d’origine toujours affichée', async () => {
+    failInsertAfter = 4;
     const imported = await call('POST', '/faq_question/import', 'admin');
-    assert.equal(imported.status, 200);
-    assert.equal(imported.body.data.length, FAQ_DEFAULTS.length);
+    assert.equal(imported.status, 500);
+    assert.equal(store.length, 0);
+    const search = await call('POST', '/faq_question/search', null, {});
+    assert.equal(search.body.isDefault, true);
+    assert.equal(search.body.data.length, FAQ_DEFAULTS.length);
+    // L'import relancé passe en entier
+    failInsertAfter = null;
+    assert.equal((await call('POST', '/faq_question/import', 'admin')).status, 200);
     assert.deepEqual(sourceKeys(), defaultKeys);
-    assert.equal(store.find((q) => q.source_key === FAQ_DEFAULTS[0].id).question, 'Question modifiée');
+  });
+
+  test('FAQ déjà importée : rien n’est réinséré, une question d’origine supprimée ne revient pas', async () => {
+    assert.equal((await call('POST', '/faq_question/import', 'admin')).status, 200);
+    const removed = store[0];
+    assert.equal((await call('DELETE', `/faq_question/${removed._id}`, 'admin')).status, 200);
+    const again = await call('POST', '/faq_question/import', 'admin');
+    assert.equal(again.status, 200);
+    assert.equal(again.body.data.length, FAQ_DEFAULTS.length - 1);
+    assert.equal(store.length, FAQ_DEFAULTS.length - 1);
+    assert.ok(!store.some((q) => q.source_key === removed.source_key));
   });
 
   test('import réservé aux administrateurs', async () => {

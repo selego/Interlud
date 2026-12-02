@@ -46,7 +46,7 @@ export default function FaqWidget() {
           </div>
 
           <div className="overflow-y-auto divide-y divide-gray-100">
-            {!faq && error && (
+            {error && (
               <div className="px-4 py-6 text-sm text-gray-600 flex items-center justify-between gap-2">
                 Impossible de charger les questions.
                 <button onClick={fetchFaq} className="font-medium text-primary-green hover:underline">
