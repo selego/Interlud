@@ -67,13 +67,18 @@ router.post('/search', async (req, res) => {
 router.post('/import', passport.authenticate('admin', { session: false, failWithError: true }), async (req, res) => {
   try {
     await FaqQuestion.init(); // index unique créé avant la première insertion
-    await mongoose.connection.transaction(async (session) => {
-      if (await FaqQuestion.exists({}).session(session)) return;
-      await FaqQuestion.insertMany(
-        FAQ_DEFAULTS.map((item, index) => ({ source_key: item.id, question: item.question, answer: item.answer, category: item.category, featured: !!item.featured, order: index + 1 })),
-        { session },
-      );
-    });
+    try {
+      await mongoose.connection.transaction(async (session) => {
+        if (await FaqQuestion.exists({}).session(session)) return;
+        await FaqQuestion.insertMany(
+          FAQ_DEFAULTS.map((item, index) => ({ source_key: item.id, question: item.question, answer: item.answer, category: item.category, featured: !!item.featured, order: index + 1 })),
+          { session },
+        );
+      });
+    } catch (error) {
+      // Doublon sur source_key : un autre import simultané a déjà tout inséré, rien à faire
+      if (error.code !== 11000) throw error;
+    }
     const data = await FaqQuestion.find({}).sort({ order: 1, createdAt: 1 });
     return res.status(200).send({ ok: true, data });
   } catch (error) {
