@@ -40,7 +40,7 @@ export default function AdminResources() {
     fetchResources()
   }, [])
 
-  // Échange la ressource avec sa voisine puis renumérote la liste (seules les ressources dont l'ordre change sont enregistrées)
+  // Échange la ressource avec sa voisine et envoie la liste complète en une seule requête
   const move = async (index, direction) => {
     const target = index + direction
     if (target < 0 || target >= resources.length) return
@@ -48,15 +48,16 @@ export default function AdminResources() {
     ;[list[index], list[target]] = [list[target], list[index]]
     try {
       setMoving(true)
-      for (let order = 0; order < list.length; order++) {
-        if (list[order].order === order) continue
-        const { ok, code } = await api.put(`/resource/${list[order]._id}`, { order })
-        if (!ok) return toast.error(code || "Une erreur est survenue")
+      const { ok, data, code } = await api.put("/resource/reorder", { ids: list.map((resource) => resource._id) })
+      if (!ok) {
+        toast.error(code || "Une erreur est survenue")
+        return await fetchResources()
       }
+      setResources(data)
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
-    } finally {
       await fetchResources()
+    } finally {
       setMoving(false)
     }
   }
@@ -167,7 +168,13 @@ export default function AdminResources() {
 }
 
 const ResourceModal = ({ resource, onClose, onSaved }) => {
-  const [form, setForm] = useState({ ...EMPTY_FORM, ...resource })
+  // Seuls les champs du formulaire sont envoyés : l'ordre se change uniquement avec les flèches
+  const [form, setForm] = useState({
+    title: resource.title || "",
+    url: resource.url || "",
+    description: resource.description || "",
+    category: resource.category || ""
+  })
   const [saving, setSaving] = useState(false)
 
   const handleSave = async () => {

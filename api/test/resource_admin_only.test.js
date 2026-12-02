@@ -13,6 +13,8 @@ const User = require('../src/models/user');
 const Resource = require('../src/models/resource');
 
 const RES_1 = '64f000000000000000000001';
+const RES_2 = '64f000000000000000000002';
+const RES_3 = '64f000000000000000000003';
 
 // ---------- Utilisateurs simulés ----------
 const users = {
@@ -32,7 +34,19 @@ const makeResource = (data) => {
 };
 
 User.findOne = async (query) => Object.values(users).find((u) => u._id === query._id) || null;
-Resource.find = () => ({ sort: async () => resources });
+// Tri par ordre comme la vraie requête ; find() est attendu directement (ids seuls) ou suivi de sort()
+const sortedResources = () => [...resources].sort((a, b) => a.order - b.order);
+Resource.find = () => {
+  const query = Promise.resolve(sortedResources());
+  query.sort = async () => sortedResources();
+  return query;
+};
+Resource.bulkWrite = async (operations) => {
+  for (const { updateOne } of operations) {
+    const resource = resources.find((r) => r._id === updateOne.filter._id);
+    if (resource) Object.assign(resource, updateOne.update.$set);
+  }
+};
 Resource.findOne = () => ({ sort: async () => resources[resources.length - 1] || null });
 Resource.findById = async (id) => resources.find((r) => r._id === id) || null;
 Resource.findByIdAndDelete = async (id) => {
@@ -103,17 +117,28 @@ test('Admin : création en fin de liste, modification, suppression', async () =>
   assert.equal(created.body.data.order, 1);
   assert.equal(created.body.data.role, undefined);
 
+  // L'ordre envoyé à la modification est ignoré (il ne change que par /reorder)
   const updated = await call('PUT', `/resource/${RES_1}`, 'admin', { title: 'Replay du webinaire', order: 2 });
   assert.equal(updated.status, 200);
   assert.equal(resources[0].title, 'Replay du webinaire');
-  assert.equal(resources[0].order, 2);
+  assert.equal(resources[0].order, 0);
 
   assert.equal((await call('DELETE', `/resource/${RES_1}`, 'admin')).status, 200);
   assert.equal(resources.some((r) => r._id === RES_1), false);
 });
 
-test('Lien invalide refusé (autre protocole, texte, sans « // »), titre obligatoire', async () => {
-  for (const url of ['javascript:alert(1)', 'ftp://example.org', 'pas une url', 'https:example.org']) {
+test('Lien invalide refusé (autre protocole, casse, espaces, data:, sans protocole, texte, sans « // »), titre obligatoire', async () => {
+  for (const url of [
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    '  javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    '//exemple.fr',
+    'https:// exemple.fr',
+    'ftp://example.org',
+    'pas une url',
+    'https:example.org',
+  ]) {
     const res = await call('POST', '/resource', 'admin', { title: 'x', url });
     assert.equal(res.status, 400, url);
     assert.match(res.body.code, /Lien invalide/, url);
@@ -121,4 +146,47 @@ test('Lien invalide refusé (autre protocole, texte, sans « // »), titre oblig
   }
   assert.equal((await call('POST', '/resource', 'admin', { url: 'https://example.org' })).status, 400);
   assert.equal(resources[0].url, 'https://example.org/replay');
+});
+
+const threeResources = () => {
+  resources = [
+    makeResource({ _id: RES_1, title: 'A', url: 'https://example.org/a', order: 0 }),
+    makeResource({ _id: RES_2, title: 'B', url: 'https://example.org/b', order: 1 }),
+    makeResource({ _id: RES_3, title: 'C', url: 'https://example.org/c', order: 2 }),
+  ];
+};
+
+test('Réordonnancement réservé à l\'administrateur', async () => {
+  threeResources();
+  for (const who of ['member', 'ae', null]) {
+    assert.equal((await call('PUT', '/resource/reorder', who, { ids: [RES_3, RES_2, RES_1] })).status, 401, `${who}`);
+  }
+  assert.deepEqual(sortedResources().map((r) => r._id), [RES_1, RES_2, RES_3]);
+});
+
+test('Réordonnancement : une seule requête, ordre renvoyé et enregistré', async () => {
+  threeResources();
+  const res = await call('PUT', '/resource/reorder', 'admin', { ids: [RES_2, RES_1, RES_3] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.map((r) => r._id), [RES_2, RES_1, RES_3]);
+  assert.deepEqual(res.body.data.map((r) => r.order), [0, 1, 2]);
+  assert.deepEqual(sortedResources().map((r) => r._id), [RES_2, RES_1, RES_3]);
+});
+
+test('Réordonnancement : liste périmée ou invalide refusée, aucun rang modifié', async () => {
+  threeResources();
+  const outdated = [
+    [RES_2, RES_1], // ressource manquante (ajoutée entre-temps)
+    [RES_2, RES_1, RES_3, '64f000000000000000000009'], // ressource en trop (supprimée entre-temps)
+    [RES_2, RES_1, '64f000000000000000000009'], // ressource inconnue
+  ];
+  for (const ids of outdated) {
+    const res = await call('PUT', '/resource/reorder', 'admin', { ids });
+    assert.equal(res.status, 409, ids.join(','));
+    assert.match(res.body.code, /a changé entre-temps/);
+  }
+  for (const ids of [[RES_1, RES_1, RES_2], [RES_1, 'pas-un-id', RES_3], 'RES_1', undefined]) {
+    assert.equal((await call('PUT', '/resource/reorder', 'admin', { ids })).status, 400, String(ids));
+  }
+  assert.deepEqual(resources.map((r) => r.order), [0, 1, 2]);
 });

@@ -8,20 +8,16 @@ const { isObjectId } = require('../utils/collectivityAccess');
 
 // Page « Ressources » : liens vers des documents hébergés ailleurs, aucun fichier stocké ici.
 
-const FIELDS = ['title', 'url', 'description', 'category', 'order'];
+// L'ordre ne se modifie que par PUT /reorder, jamais par la création ou la modification
+const FIELDS = ['title', 'url', 'description', 'category'];
 
-// Ne garde que les champs modifiables, en chaînes (ou nombre pour l'ordre)
+// Ne garde que les champs modifiables, en chaînes
 const pickFields = (body) => {
   const values = {};
   for (const field of FIELDS) {
     if (body[field] === undefined) continue;
-    if (field === 'order') {
-      if (typeof body.order !== 'number' || !Number.isFinite(body.order)) return null;
-      values.order = body.order;
-    } else {
-      if (body[field] !== null && typeof body[field] !== 'string') return null;
-      values[field] = body[field] === null ? '' : body[field].trim();
-    }
+    if (body[field] !== null && typeof body[field] !== 'string') return null;
+    values[field] = body[field] === null ? '' : body[field].trim();
   }
   return values;
 };
@@ -42,12 +38,32 @@ router.post('/', passport.authenticate('admin', { session: false, failWithError:
     if (!values || !values.title || !values.url) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     if (!Resource.isHttpUrl(values.url)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_URL });
     // Nouvelle ressource placée en fin de liste
-    if (values.order === undefined) {
-      const last = await Resource.findOne({}).sort({ order: -1 });
-      values.order = last ? last.order + 1 : 0;
-    }
+    const last = await Resource.findOne({}).sort({ order: -1 });
+    values.order = last ? last.order + 1 : 0;
     const resource = await Resource.create(values);
     return res.status(200).send({ ok: true, data: resource });
+  } catch (error) {
+    capture(error);
+    return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
+  }
+});
+
+// Réordonnancement en une seule requête : liste complète des ids dans le nouvel ordre.
+// La liste doit correspondre exactement aux ressources existantes (sinon elle est périmée) : chaque ressource reçoit
+// alors un rang absolu, donc une écriture interrompue se corrige en renvoyant la même liste.
+router.put('/reorder', passport.authenticate('admin', { session: false, failWithError: true }), async (req, res) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.every(isObjectId) || new Set(ids).size !== ids.length) {
+      return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    }
+    const existing = await Resource.find({}, '_id');
+    if (existing.length !== ids.length || !existing.every((r) => ids.includes(r._id.toString()))) {
+      return res.status(409).send({ ok: false, code: ERROR_CODES.RESOURCE_LIST_OUTDATED });
+    }
+    await Resource.bulkWrite(ids.map((id, order) => ({ updateOne: { filter: { _id: id }, update: { $set: { order } } } })));
+    const data = await Resource.find({}).sort({ order: 1, createdAt: 1 });
+    return res.status(200).send({ ok: true, data });
   } catch (error) {
     capture(error);
     return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });

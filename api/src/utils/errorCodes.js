@@ -31,6 +31,7 @@ const ERROR_CODES = {
   ACTION_NAME_TOO_LONG: 'Le nom de l\'action ne doit pas dépasser 150 caractères',
   ACTION_NAME_INVALID_CHARACTERS: 'Le nom de l\'action contient des caractères non acceptés : / \\ : * ? " < > | # & %',
   INVALID_URL: 'Lien invalide : l\'adresse doit commencer par http:// ou https://',
+  RESOURCE_LIST_OUTDATED: 'La liste des ressources a changé entre-temps : rechargez la page puis recommencez',
 };
 
 module.exports = ERROR_CODES;

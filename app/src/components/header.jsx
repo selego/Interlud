@@ -209,13 +209,11 @@ export default function Header() {
           {
             text: "Mes Données générales",
             linkProps: { to: "/general-data" }
-          },
-          {
-            text: "Ressources",
-            linkProps: { to: "/ressources" }
           }
         ]
       : []
+  // « Ressources » : pour tout utilisateur connecté, même sans collectivité approuvée
+  if (user) navigation.push({ text: "Ressources", linkProps: { to: "/ressources" } })
 
   const quickAccessItems = user
     ? [
