@@ -23,7 +23,7 @@ export default function RgpdModal() {
       if (!ok) return toast.error(code || "Erreur lors de l'enregistrement de votre acceptation")
       setUser(data)
     } catch (error) {
-      toast.error(error || "Erreur lors de l'enregistrement de votre acceptation")
+      toast.error(error?.code || "Erreur lors de l'enregistrement de votre acceptation")
     } finally {
       setLoading(false)
     }

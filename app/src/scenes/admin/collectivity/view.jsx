@@ -16,7 +16,7 @@ export default function View() {
         if (!ok) return toast.error(code || "Une erreur est survenue")
         setCollectivity(data)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     };
 
@@ -28,7 +28,7 @@ export default function View() {
         toast.success("Collectivité supprimée !")
         navigate("/admin/collectivity")
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     }
 
@@ -39,7 +39,7 @@ export default function View() {
         if (!ok) return toast.error(code || "Une erreur est survenue")
         toast.success("Collectivité sauvegardée !")
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     }
 

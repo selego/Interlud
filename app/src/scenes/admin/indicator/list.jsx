@@ -20,7 +20,7 @@ export default function List() {
       setIndicators(data)
       setTotal(total)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     } finally {
       // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
       setIndicators((current) => current ?? [])
@@ -81,7 +81,7 @@ const AddIndicatorModal = ({ isOpen, onClose }) => {
         if (!ok) return toast.error(data.code || "Une erreur est survenue")
         navigate(`/admin/indicator/${data._id}`)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       } finally {
         setIsCreating(false)
       }

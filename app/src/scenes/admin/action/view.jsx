@@ -49,7 +49,7 @@ export default function View() {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setCollectivities(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -59,7 +59,7 @@ export default function View() {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setParentActions(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -70,7 +70,7 @@ export default function View() {
       setAction(data)
       setSavedName(data.name)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   };
 
@@ -87,7 +87,7 @@ export default function View() {
       navigate("/admin/action")
     } catch (error) {
       setDeleting(false)
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -104,7 +104,7 @@ export default function View() {
       setSavedName(data.name)
       toast.success("Action sauvegardée !")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     } finally {
       setIsSaving(false)
     }

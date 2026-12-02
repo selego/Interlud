@@ -30,7 +30,7 @@ export default function View() {
         if (!ok) return toast.error(code || "Une erreur est survenue")
         setIndicator(data)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     };
 
@@ -117,7 +117,7 @@ function InfoTab({ indicator, setIndicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setPrincipalCategories(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -127,7 +127,7 @@ function InfoTab({ indicator, setIndicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setSubCategories(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -139,7 +139,7 @@ function InfoTab({ indicator, setIndicator }) {
       toast.success("Indicateur supprimé !")
       navigate("/admin/indicator")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -152,7 +152,7 @@ function InfoTab({ indicator, setIndicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       toast.success("Indicateur sauvegardé !")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     } finally {
       setIsSaving(false)
     }
@@ -335,7 +335,7 @@ function ValueIndicator({ indicator }) {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setValueIndicators(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     } finally {
       // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
       setValueIndicators((current) => current ?? [])
