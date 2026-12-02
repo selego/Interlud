@@ -13,6 +13,8 @@ export default () => {
   const [errors, setErrors] = useState({ email: "", password: "", confirmPassword: "", entityName: "", first_name: "", last_name: "", acceptedTerms: "" })
   const [accountType, setAccountType] = useState("user")
   const [acceptedTerms, setAcceptedTerms] = useState(false)
+  // Pas de double inscription sur un double-clic : bouton désactivé pendant l'envoi
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const { user, setUser, setActionRights, setCollectivity, setEconomicActor } = store()
   const navigate = useNavigate()
@@ -41,6 +43,7 @@ export default () => {
     }
 
     try {
+      setIsSubmitting(true)
       const { ok, code, user, token } = await api.post(`/user/signup`, payload)
       if (!ok) return toast.error(code || "Une erreur est survenue")
       if (token) api.setToken(token)
@@ -50,6 +53,8 @@ export default () => {
       setEconomicActor(null)
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -227,8 +232,8 @@ export default () => {
               {errors.acceptedTerms && <p className="text-sm text-red-500 mt-1 ml-7">{errors.acceptedTerms}</p>}
             </div>
 
-            <button type="submit" className="button-primary w-full">
-              Créer mon compte
+            <button type="submit" disabled={isSubmitting} className="button-primary w-full disabled:opacity-50">
+              {isSubmitting ? "Création du compte..." : "Créer mon compte"}
             </button>
           </form>
 
