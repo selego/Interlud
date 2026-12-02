@@ -20,9 +20,9 @@ const CharterAction = require('../src/models/charter_action');
 const TERRITORY_OVERRIDES = {
   // Le fichier de correspondance valide Chartres Métropole par erreur
   CU_Arras: "Communauté urbaine d'Arras",
-  // Communes, absentes d'Evalud : à créer avant l'import
-  'Ville de Paris': null,
-  'Ville de Nice': null,
+  // Communes hors EPCI, ajoutées dans Evalud le 02/12/2026
+  'Ville de Paris': 'Ville de Paris',
+  'Ville de Nice': 'Ville de Nice',
 };
 
 // Catégorie de la charte (colonne « Type d'action ») → onglet de la fiche du catalogue (excel_worksheetname).
