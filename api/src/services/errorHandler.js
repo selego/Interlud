@@ -12,7 +12,7 @@ function errorHandler(environment) {
     const status = Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 600 ? rawStatus : 500;
 
     let code = ERROR_CODES.SERVER_ERROR;
-    if (status === 401) code = ERROR_CODES.UNAUTHORIZED;
+    if (status === 401) code = err.code === ERROR_CODES.ACCOUNT_INACTIVE ? err.code : ERROR_CODES.UNAUTHORIZED;
     else if (status === 403) code = ERROR_CODES.FORBIDDEN;
     else if (status === 404) code = ERROR_CODES.NOT_FOUND;
     else if (status < 500) code = ERROR_CODES.INVALID_BODY;

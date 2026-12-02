@@ -18,8 +18,11 @@ import AdminUsers from "@/scenes/admin/users"
 import AdminEconomicActors from "@/scenes/admin/economic-actors"
 import AdminSuivi from "@/scenes/admin/suivi"
 import AdminEconomicActorQuestions from "@/scenes/admin/economic-actor-questions"
+import AdminFaq from "@/scenes/admin/faq"
+import AdminResources from "@/scenes/admin/resources"
 import EconomicActor from "@/scenes/economic-actor"
 import Questionnaire from "@/scenes/questionnaire"
+import Resources from "@/scenes/resources"
 import NotFound from "@/scenes/not-found"
 import Conditions from "@/scenes/confidentiality/conditions"
 import Politique from "@/scenes/confidentiality/politique"
@@ -75,6 +78,7 @@ export default function App() {
           <Route path="/collectivity/*" element={<Collectivity />} />
           <Route path="/economic-actor" element={<EconomicActor />} />
           <Route path="/questionnaire" element={<Questionnaire />} />
+          <Route path="/ressources" element={<Resources />} />
           <Route path="/a-propos" element={<div>À propos</div>} />
           <Route path="/admin/action/*" element={<AdminAction />} />
           <Route path="/admin/collectivity/*" element={<AdminCollectivity />} />
@@ -82,6 +86,8 @@ export default function App() {
           <Route path="/admin/economic-actors/*" element={<AdminEconomicActors />} />
           <Route path="/admin/suivi" element={<AdminSuivi />} />
           <Route path="/admin/economic-actor-questions/*" element={<AdminEconomicActorQuestions />} />
+          <Route path="/admin/faq/*" element={<AdminFaq />} />
+          <Route path="/admin/resources" element={<AdminResources />} />
           <Route path="/general-data" element={<GeneralData />} />
         </Route>
         <Route path="*" element={<NotFound />} />

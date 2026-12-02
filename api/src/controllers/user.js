@@ -128,10 +128,14 @@ router.post('/signin', async (req, res) => {
 
     // Compte sans mot de passe (SSO, invitation non acceptée) : bcrypt rejetterait tout de suite un hash vide,
     // ce qui révélerait le compte par le temps de réponse. On compare donc contre le hash factice.
-    let match = config.ENVIRONMENT === 'development';
-    if (!match && user.password) match = await user.comparePassword(password);
-    if (!match && !user.password) await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
-    if (!match) return res.status(401).send({ ok: false, code: ERROR_CODES.EMAIL_OR_PASSWORD_INVALID });
+    let match = false;
+    if (user.password) match = await user.comparePassword(password);
+    else await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    // En développement, connexion possible sans le bon mot de passe, sauf pour un compte désactivé :
+    // le statut inactif n'est signalé qu'après un mot de passe réellement correct.
+    const devBypass = config.ENVIRONMENT === 'development' && user.status !== 'inactive';
+    if (!match && !devBypass) return res.status(401).send({ ok: false, code: ERROR_CODES.EMAIL_OR_PASSWORD_INVALID });
+    if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
     const userActionRights = await UserActionRightObject.find({ user_id: user._id });
 
@@ -242,6 +246,7 @@ router.get('/sso/joptimiz', async (req, res) => {
         role: 'user',
       });
     }
+    if (user.status === 'inactive') return res.redirect(`${config.APP_URL}/auth?sso_error=${encodeURIComponent(ERROR_CODES.ACCOUNT_INACTIVE)}`);
 
     user.set({ last_login_at: Date.now() });
     await user.save();
@@ -888,6 +893,7 @@ router.post('/invite-accepted', async (req, res) => {
 
     // Sans date d'expiration, le jeton n'est pas une invitation valide
     if (!user.invitation_token_expires || new Date(user.invitation_token_expires) < new Date()) return res.status(400).send({ ok: false, code: ERROR_CODES.INVITATION_TOKEN_EXPIRED });
+    if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
     const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), last_login_at: new Date() };
     // CGU acceptées via la case du formulaire d'invitation : évite de réafficher la modale juste après
