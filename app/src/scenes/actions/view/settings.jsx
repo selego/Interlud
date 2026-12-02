@@ -30,7 +30,7 @@ export default function Settings({ action: initialAction, onSave }) {
       if (!ok) return toast.error(code || "Une erreur est survenue");
       toast.success("Sauvegardé");
     } catch (error) {
-      toast.error(error || "Une erreur est survenue");
+      toast.error(error?.code || "Une erreur est survenue");
     } finally {
       setIsSaving(false);
     }
@@ -262,7 +262,7 @@ function ActionSettingsTab({ action, onUpdate, onActionUpdate }) {
       toast.success("Action supprimée");
       navigate('/actions');
     } catch (error) {
-      toast.error(error || "Une erreur est survenue");
+      toast.error(error?.code || "Une erreur est survenue");
     } finally {
       setIsDeleting(false);
     }

@@ -5,6 +5,7 @@ import { FiBell, FiEye, FiEyeOff, FiHome, FiMail, FiShield, FiSmartphone, FiUser
 import api from "@/services/api"
 import useStore from "@/services/store"
 import Modal from "@/components/modal"
+import Skeleton from "@/components/Skeleton"
 
 export default function Settings() {
   const { user } = useStore()
@@ -136,7 +137,8 @@ function ProfileTab({ user }) {
   )
 }
 function RightsTab({ user }) {
-  const [userActionRights, setUserActionRights] = useState([])
+  // null tant que la recherche n'a pas répondu : pas de « 0 action(s) » trompeur pendant le chargement
+  const [userActionRights, setUserActionRights] = useState(null)
 
   const fetchUserActionRights = async () => {
     try {
@@ -146,6 +148,9 @@ function RightsTab({ user }) {
     } catch (error) {
       console.error("Error fetching user action rights:", error)
       toast.error("Erreur lors de la récupération des droits")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setUserActionRights((current) => current ?? [])
     }
   }
 
@@ -214,7 +219,7 @@ function RightsTab({ user }) {
                   <div>
                     <h4 className="font-medium text-gray-900">{collectivity.name}</h4>
                     <p className="text-sm text-gray-600">
-                      {collectivity.role === "admin" ? "Toutes les actions" : `${userActionRights.filter((right) => right.collectivity_id === collectivity.id).length} action(s)`}
+                      {collectivity.role === "admin" ? "Toutes les actions" : !userActionRights ? <Skeleton className="h-4 w-20 mt-1" /> : `${userActionRights.filter((right) => right.collectivity_id === collectivity.id).length} action(s)`}
                     </p>
                   </div>
                 </div>

@@ -42,13 +42,14 @@ export default function ParentDashboard({ action }) {
   const navigate = useNavigate()
   const { collectivity } = useStore()
   const [result, setResult] = useState({ actions: [], aggregations: {} })
-  const [loadingData, setLoadingData] = useState(false)
+  // Vrai dès le départ : « Aucune donnée disponible » seulement une fois l'agrégation revenue
+  const [loadingData, setLoadingData] = useState(true)
   const [activeIndicator, setActiveIndicator] = useState("GES")
   const [yearFrom, setYearFrom] = useState(null)
   const [yearTo, setYearTo] = useState(null)
 
   const fetchData = async () => {
-    if (!action || !collectivity) return
+    if (!action || !collectivity) return setLoadingData(false)
     try {
       setLoadingData(true)
       const { ok, data, code } = await api.post("/excel/parent_action_aggregation", { collectivity, action })

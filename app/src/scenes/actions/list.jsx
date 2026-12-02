@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import Select from "@/components/Select"
@@ -6,7 +6,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import { FORBIDDEN_CHARACTERS_HINT, ACTION_NAME_ERRORS, ACTION_NAME_MAX_LENGTH, getActionNameError } from "@/utils/fileName"
 import useStore from "@/services/store"
-import Loader from "@/components/loader"
+import { SkeletonList, SkeletonRows } from "@/components/Skeleton"
 import { areActionResultsHidden, areResultsHidden } from "@/utils/results"
 import { FiInfo } from "react-icons/fi"
 
@@ -27,19 +27,28 @@ const getPiloteLabel = (pilote) => {
 
 export default function List() {
   const navigate = useNavigate()
-  const [actions, setActions] = useState([])
+  // null tant que la première recherche n'a pas répondu : on distingue « en cours de chargement » de « aucune action »
+  const [actions, setActions] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ pilote: "", budget_min: "", budget_max: "" })
-  const { collectivity, user } = useStore()
+  const { collectivity, user, isCollectivityLoading } = useStore()
+  // Filtres de la recherche dont le résultat est affiché : l'écran « Créez votre première action » ne dépend pas
+  // des filtres en cours de saisie (pas de bascule ni de perte des filtres pendant la nouvelle recherche)
+  const resultFilters = useRef(filters)
 
   const fetchActions = async () => {
     if (!collectivity?._id) return;
+    const requestFilters = filters
     try {
       const { ok, data, code} = await api.post("/action/search", { collectivity_id: collectivity._id, ...filters })
       if (!ok) return toast.error(code || "Une erreur est survenue")
+      resultFilters.current = requestFilters
       setActions(data)
     } catch (error) {
       toast.error(error.message || "Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setActions((current) => current ?? [])
     }
   };
 
@@ -49,11 +58,19 @@ export default function List() {
 
   // Rechargement direct de /actions : UserLayout charge la collectivité après le user, elle est encore null au premier rendu.
   // On attend qu'elle arrive (l'effet ci-dessus relance alors la recherche) au lieu de lire collectivity._id.
-  if (!collectivity) return <Loader />
+  if (!collectivity)
+    return (
+      <div className="p-8">
+        <h1 className="text-3xl font-bold mb-6">Liste des Actions</h1>
+        {/* Squelette seulement tant que UserLayout charge la collectivité ; ensuite (supprimée, aucune) : message explicite */}
+        {isCollectivityLoading ? <SkeletonList rows={6} /> : <p className="text-gray-600">Aucune collectivité sélectionnée.</p>}
+      </div>
+    )
 
   const isAdmin = user.role === "admin" || user.collectivities.some((c) => c.id === collectivity._id && c.role === "admin")
 
-  if (actions.length === 0)
+  // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé
+  if (actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max && !filters.pilote && !filters.budget_min && !filters.budget_max)
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>
@@ -73,7 +90,7 @@ export default function List() {
             </button>
           )}
         </div>
-        <AddActionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
+        <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
       </div>
     )
 
@@ -150,8 +167,14 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
+          {!actions && <SkeletonRows rows={6} cols={8} />}
+          {actions?.length === 0 && (
+            <tr>
+              <td colSpan={8} className="px-6 py-8 text-center text-sm text-gray-500">Aucune action ne correspond aux filtres</td>
+            </tr>
+          )}
           {Object.entries(
-            actions.reduce((groups, action) => {
+            (actions || []).reduce((groups, action) => {
               const parent = action.action_parent_name || "Autre";
               if (!groups[parent]) groups[parent] = [];
               groups[parent].push(action);
@@ -209,7 +232,7 @@ export default function List() {
           ])}
         </tbody>
       </table>
-      <AddActionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
+      <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
     </div>
   )
 }
