@@ -206,6 +206,8 @@ export default function Header() {
           }
         ]
       : []
+  // « Ressources » : pour tout utilisateur connecté, même sans collectivité approuvée
+  if (user) navigation.push({ text: "Ressources", linkProps: { to: "/ressources" } })
 
   const quickAccessItems = user
     ? [
@@ -244,6 +246,10 @@ export default function Header() {
             {
               linkProps: { to: "/admin/faq" },
               text: "FAQ"
+            },
+            {
+              linkProps: { to: "/admin/resources" },
+              text: "Ressources"
             }
           ]
         },
