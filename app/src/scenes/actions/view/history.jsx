@@ -2,7 +2,7 @@ import { useState, useEffect } from "react"
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import { PRIORITY_LABELS } from "@/utils/constants"
-import { formatDateFr, formatNumberFr } from "@/utils"
+import { formatCalendarDateFr, formatNumberFr } from "@/utils"
 
 const formatDate = dateString => {
   if (!dateString) return "-"
@@ -76,7 +76,7 @@ const formatValue = (value, log) => {
   if (value === null || value === undefined || value === "") return "vide"
   if (typeof value === "boolean") return value ? "Oui" : "Non"
   // Première saisie d'une date ou d'un montant : le journal la stocke en texte
-  if (log?.type_value === "date" || DATE_FIELDS.includes(log?.field)) return formatDateFr(value)
+  if (log?.type_value === "date" || DATE_FIELDS.includes(log?.field)) return formatCalendarDateFr(value)
   if (AMOUNT_FIELDS.includes(log?.field) && !isNaN(Number(value))) return formatNumberFr(value)
   if (VALUE_LABELS[log?.field]?.[value]) return VALUE_LABELS[log.field][value]
   if (typeof value === "object") return JSON.stringify(value)

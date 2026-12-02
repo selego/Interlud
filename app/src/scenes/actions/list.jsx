@@ -10,7 +10,7 @@ import { SkeletonList, SkeletonRows } from "@/components/Skeleton"
 import { areActionResultsHidden, areResultsHidden } from "@/utils/results"
 import { FiInfo } from "react-icons/fi"
 import { PRIORITY_LABELS } from "@/utils/constants"
-import { formatDateFr, formatNumberFr } from "@/utils"
+import { formatCalendarDateFr, formatNumberFr } from "@/utils"
 
 const getStatusLabel = (status) => {
   if (status === "completed") return "Complétée"
@@ -227,8 +227,8 @@ export default function List() {
                 <td className="px-6 py-4 text-sm text-gray-600">{getPiloteLabel(action.pilote)}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{action.budget_costs != null ? `${formatNumberFr(action.budget_costs)} €` : "-"}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{action.is_subsidized_by_program ? "Oui" : "Non"}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{formatDateFr(action.date_start)}</td>
-                <td className="px-6 py-4 text-sm text-gray-600">{formatDateFr(action.date_end)}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{formatCalendarDateFr(action.date_start)}</td>
+                <td className="px-6 py-4 text-sm text-gray-600">{formatCalendarDateFr(action.date_end)}</td>
               </tr>
             )),
           ])}
