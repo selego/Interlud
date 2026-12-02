@@ -99,6 +99,8 @@ export default function View() {
           <textarea value={question.description || ""} onChange={(e) => setQuestion({ ...question, description: e.target.value })} rows="3" className="w-full input-primary rounded-lg" />
         </div>
 
+        <SectionInput question={question} setQuestion={setQuestion} />
+
         <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium mb-2">Type de réponse</label>
@@ -108,7 +110,7 @@ export default function View() {
               options={[
                 { value: "number", label: "Nombre" },
                 { value: "text", label: "Texte libre" },
-                { value: "radio", label: "Choix unique (liste déroulante)" },
+                { value: "radio", label: "Choix unique (boutons radio)" },
                 { value: "checkbox", label: "Choix multiples (cases à cocher)" }
               ]}
             />
@@ -164,7 +166,7 @@ export default function View() {
           options={[
             {
               label: "Question obligatoire",
-              hintText: "Signalée à l'acteur tant qu'elle est sans réponse. La saisie n'est pas bloquée : les réponses restent enregistrées automatiquement.",
+              hintText: "L'acteur doit y répondre pour passer à l'étape suivante. « Enregistrer et terminer plus tard » reste possible sans réponse.",
               nativeInputProps: { checked: !!question.required, onChange: (e) => setQuestion({ ...question, required: e.target.checked }) }
             }
           ]}
@@ -190,6 +192,51 @@ export default function View() {
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// Section = étape du questionnaire côté acteur. Les sections déjà utilisées sont proposées pour éviter les fautes de frappe.
+function SectionInput({ question, setQuestion }) {
+  const [questions, setQuestions] = useState([])
+
+  const fetchQuestions = async () => {
+    try {
+      const { ok, data, code } = await api.post("/economic_actor_question/search", { limit: 1000 })
+      if (!ok) return toast.error(code || "Erreur lors de la récupération des sections")
+      setQuestions(data)
+    } catch (error) {
+      toast.error(error.code || "Erreur lors de la récupération des sections")
+    }
+  }
+
+  useEffect(() => {
+    fetchQuestions()
+  }, [])
+
+  return (
+    <div>
+      <label htmlFor="question-section" className="block text-sm font-medium mb-1">
+        Section (facultatif)
+      </label>
+      <p id="question-section-hint" className="text-xs text-gray-600 mb-2">
+        Chaque section est une étape du questionnaire, dans l'ordre des questions. Sans section, la question va dans l'étape « Questions générales ».
+      </p>
+      <input
+        id="question-section"
+        type="text"
+        list="question-section-options"
+        aria-describedby="question-section-hint"
+        value={question.section || ""}
+        onChange={(e) => setQuestion({ ...question, section: e.target.value })}
+        className="w-full input-primary"
+        placeholder="Ex. : Votre entreprise"
+      />
+      <datalist id="question-section-options">
+        {[...new Set(questions.map((q) => q.section).filter(Boolean))].map((section) => (
+          <option key={section} value={section} />
+        ))}
+      </datalist>
     </div>
   )
 }
