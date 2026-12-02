@@ -11,20 +11,34 @@ export default function Faq() {
   const [faq, setFaq] = useState(null)
   const [openId, setOpenId] = useState(null)
 
-  const fetchFaq = async () => {
-    try {
-      setFaq(null)
-      const { ok, data, code } = await api.post("/faq_question/search", filters)
-      if (!ok) return toast.error(code || "Une erreur est survenue")
-      setFaq(data)
-    } catch (error) {
-      toast.error(error.code || "Une erreur est survenue")
-    }
-  }
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
+    // Ignore la réponse d'une catégorie quittée entre-temps
+    let ignore = false
+    const fetchFaq = async () => {
+      setFaq(null)
+      setError(false)
+      try {
+        const { ok, data, code } = await api.post("/faq_question/search", filters)
+        if (ignore) return
+        if (!ok) {
+          setError(true)
+          return toast.error(code || "Une erreur est survenue")
+        }
+        setFaq(data)
+      } catch (e) {
+        if (ignore) return
+        setError(true)
+        toast.error(e.code || "Une erreur est survenue")
+      }
+    }
     fetchFaq()
-  }, [filters])
+    return () => {
+      ignore = true
+    }
+  }, [filters, retry])
 
   return (
     <div>
@@ -80,7 +94,15 @@ export default function Faq() {
           </aside>
 
           <main className="lg:col-span-9 flex flex-col gap-3">
-            {!faq && <Loader />}
+            {!faq && !error && <Loader />}
+            {error && (
+              <div className="bg-white rounded-xl border border-gray-100 p-5 text-sm text-font-secondary flex items-center justify-between gap-4">
+                Impossible de charger les questions.
+                <button onClick={() => setRetry(retry + 1)} className="shrink-0 font-semibold text-primary-green hover:underline">
+                  Réessayer
+                </button>
+              </div>
+            )}
             {faq?.map((item) => {
               const isOpen = openId === item._id
               return (

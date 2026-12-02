@@ -13,6 +13,8 @@ const Schema = new mongoose.Schema(
     // Question reprise dans le widget d'aide affiché en bas de chaque page
     featured: { type: Boolean, default: false },
     order: { type: Number, default: 0 },
+    // Identifiant de la question d'origine (faqDefaults.js) : rend l'import idempotent. Absent pour les questions créées à la main.
+    source_key: { type: String, unique: true, sparse: true },
   },
   { timestamps: true },
 );

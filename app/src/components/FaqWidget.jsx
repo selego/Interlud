@@ -9,14 +9,20 @@ export default function FaqWidget() {
   const [open, setOpen] = useState(false)
   const [openId, setOpenId] = useState(null)
   const [faq, setFaq] = useState(null)
+  const [error, setError] = useState(false)
 
   const fetchFaq = async () => {
+    setError(false)
     try {
       const { ok, data, code } = await api.post("/faq_question/search", { featured: true })
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setError(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setFaq(data)
-    } catch (error) {
-      toast.error(error.code || "Une erreur est survenue")
+    } catch (e) {
+      setError(true)
+      toast.error(e.code || "Une erreur est survenue")
     }
   }
 
@@ -40,7 +46,15 @@ export default function FaqWidget() {
           </div>
 
           <div className="overflow-y-auto divide-y divide-gray-100">
-            {!faq && (
+            {!faq && error && (
+              <div className="px-4 py-6 text-sm text-gray-600 flex items-center justify-between gap-2">
+                Impossible de charger les questions.
+                <button onClick={fetchFaq} className="font-medium text-primary-green hover:underline">
+                  Réessayer
+                </button>
+              </div>
+            )}
+            {!faq && !error && (
               <div className="py-6">
                 <Loader size="small" />
               </div>
