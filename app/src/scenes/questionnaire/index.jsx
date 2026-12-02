@@ -53,6 +53,18 @@ const toApiValue = (question, draft) => {
   return text
 }
 
+// Partie de la réponse enregistrée qui n'est plus proposée (option retirée par l'admin) : liste vide sinon
+const staleValues = (question, answer) => {
+  const value = answer?.value?.[question.type]
+  const options = question.value_possibilities || []
+  if (question.type === "checkbox") return (value || []).filter((v) => !options.includes(v))
+  if (question.type === "radio") {
+    const text = String(value ?? "").trim()
+    return text && !options.some((option) => option.trim() === text) ? [text] : []
+  }
+  return []
+}
+
 const isFilled = (question, draft) => (question.type === "checkbox" ? (draft || []).length > 0 : String(draft ?? "").trim() !== "")
 
 const errorFor = (question, draft, checkRequired) => {
@@ -121,12 +133,18 @@ function Questions() {
   const fetchQuestions = async () => {
     try {
       setFailed(false)
-      const { ok, data, code } = await api.post("/economic_actor_question/search", {})
-      if (!ok) {
-        setFailed(true)
-        return toast.error(code || "Une erreur est survenue")
+      // La recherche renvoie 100 questions au plus par page : on charge toutes les pages
+      const all = []
+      for (let page = 0; ; page++) {
+        const { ok, data, total, code } = await api.post("/economic_actor_question/search", { page, limit: 100 })
+        if (!ok) {
+          setFailed(true)
+          return toast.error(code || "Une erreur est survenue")
+        }
+        all.push(...data)
+        if (!data.length || all.length >= total) break
       }
-      setQuestions(data)
+      setQuestions(all)
     } catch (error) {
       setFailed(true)
       toast.error(error.code || "Une erreur est survenue")
@@ -205,6 +223,8 @@ function Steps({ questions, answers, setAnswers }) {
   const [saveFailed, setSaveFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
+  // Questions à envoyer même si la saisie égale la réponse connue : enregistrement à l'issue incertaine, ou réponse retirée à effacer
+  const [toResend, setToResend] = useState({})
   const headingRef = useRef(null)
   const summaryRef = useRef(null)
 
@@ -230,10 +250,18 @@ function Steps({ questions, answers, setAnswers }) {
             answers.find((a) => a.question_id === question._id)
           )
         )
-        if (JSON.stringify(toApiValue(question, draft[question._id])) === JSON.stringify(saved)) continue
+        if (!toResend[question._id] && JSON.stringify(toApiValue(question, draft[question._id])) === JSON.stringify(saved)) continue
+        // Marquée avant l'envoi : si la réponse se perd, la base a peut-être reçu la valeur, on la réenverra quoi qu'il arrive
+        setToResend((prev) => ({ ...prev, [question._id]: true }))
         const { ok, data } = await api.put(`/economic_actor_answer/mine/${question._id}`, { value: { [question.type]: toApiValue(question, draft[question._id]) } })
         if (!ok) return false
+        // Réponse connue mise à jour seulement après un succès
         setAnswers((prev) => [...prev.filter((a) => a.question_id !== data.question_id), data])
+        setToResend((prev) => {
+          const next = { ...prev }
+          delete next[question._id]
+          return next
+        })
         changed = true
       }
       if (changed) setLastSaved(new Date())
@@ -389,6 +417,14 @@ function Steps({ questions, answers, setAnswers }) {
                 error={errors.find((e) => e.question._id === question._id)?.error}
                 onChange={(value) => setDraft((prev) => ({ ...prev, [question._id]: value }))}
               />
+              <StaleNotice
+                stale={staleValues(
+                  question,
+                  answers.find((a) => a.question_id === question._id)
+                )}
+                cleared={!!toResend[question._id]}
+                onClear={() => setToResend((prev) => ({ ...prev, [question._id]: true }))}
+              />
             </div>
           ))}
         </fieldset>
@@ -489,6 +525,28 @@ function Recap({ steps, draft, headingRef, summaryRef, goTo, setFromRecap, onFin
         </div>
         <p className="mt-3.5 text-sm text-[#4F6059]">Vos réponses sont déjà enregistrées. Vous pourrez les modifier à tout moment.</p>
       </div>
+    </div>
+  )
+}
+
+// Réponse enregistrée dont l'option a été retirée par l'admin : on la signale, et on permet de l'effacer explicitement
+function StaleNotice({ stale, cleared, onClear }) {
+  if (!stale.length) return null
+  const text = stale.join(", ")
+  return (
+    <div className="mt-3 max-w-[62ch] rounded-lg border border-[#B34000] bg-[#FFF4EC] px-3.5 py-2.5 text-[15px]">
+      {cleared ? (
+        <p>Votre réponse précédente ({text}) sera effacée à l'enregistrement de cette étape.</p>
+      ) : (
+        <>
+          <p>
+            Votre réponse précédente ({text}) n'est plus proposée. Choisissez une autre réponse ou effacez-la.
+          </p>
+          <button type="button" className={`${LINK_CLASS} mt-1`} onClick={onClear}>
+            Effacer ma réponse précédente
+          </button>
+        </>
+      )}
     </div>
   )
 }
