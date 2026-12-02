@@ -244,6 +244,10 @@ export default function Header() {
               text: "Questionnaire acteurs éco"
             },
             {
+              linkProps: { to: "/admin/faq" },
+              text: "FAQ"
+            },
+            {
               linkProps: { to: "/admin/resources" },
               text: "Ressources"
             }

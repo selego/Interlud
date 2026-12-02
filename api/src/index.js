@@ -54,6 +54,7 @@ app.use('/economic_actor_answer', require('./controllers/economic_actor_answer')
 app.use('/economic_actor_form', require('./controllers/economic_actor_form'));
 app.use('/notification', require('./controllers/notification'));
 app.use('/contact', require('./controllers/contact'));
+app.use('/faq_question', require('./controllers/faq_question'));
 app.use('/resource', require('./controllers/resource'));
 
 setupErrorHandler(app);
