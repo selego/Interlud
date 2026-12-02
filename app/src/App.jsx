@@ -161,12 +161,15 @@ const UserLayout = () => {
       if (res?.ok) {
         localStorage.setItem("selectedCollectivityId", id)
         setCollectivity(res.data)
-        if (searchParams.get("collectivityId")) setSearchParams({})
+        // Remplace l'entrée de l'historique : le retour arrière ne rouvre pas l'URL de sélection
+        if (searchParams.get("collectivityId")) setSearchParams({}, { replace: true })
         return
       }
       // Erreur serveur ou réseau : la collectivité existe peut-être, on garde la sélection sans repli
       if (res?.status !== 404) {
         toast.error(res?.code || "Erreur lors de la récupération de la collectivité")
+        // URL de sélection retirée : choisir à nouveau la même collectivité relance le chargement
+        if (searchParams.get("collectivityId")) setSearchParams({}, { replace: true })
         return
       }
       // Absence confirmée (supprimée) : on l'oublie et on essaie la suivante
