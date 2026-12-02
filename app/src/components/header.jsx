@@ -165,6 +165,8 @@ export default function Header() {
     try {
       await api.post(`/user/logout`)
       api.removeToken()
+      // Le compte suivant sur ce navigateur ne reprend pas la collectivité sélectionnée
+      localStorage.removeItem("selectedCollectivityId")
       setUser(null)
       setCollectivity(null)
       setEconomicActor(null)

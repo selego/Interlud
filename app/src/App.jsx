@@ -137,10 +137,16 @@ const UserLayout = () => {
 
   const loadCollectivity = async (requestId) => {
     const isActive = () => collectivityRequestRef.current === requestId
-    const collectivityIdFromUrl = searchParams.get("collectivityId")
-    const savedCollectivityId = localStorage.getItem("selectedCollectivityId")
-    const requestedId = collectivityIdFromUrl || savedCollectivityId
     const approvedIds = (user.collectivities || []).filter((c) => c.status === "approved").map((c) => c.id)
+    // Hors admin plateforme, seule une collectivité dont l'utilisateur est membre approuvé est ouverte (ex. sélection d'un autre compte restée dans le navigateur)
+    const isAllowed = (id) => user.role === "admin" || approvedIds.includes(id)
+    const collectivityIdFromUrl = isAllowed(searchParams.get("collectivityId")) ? searchParams.get("collectivityId") : null
+    let savedCollectivityId = localStorage.getItem("selectedCollectivityId")
+    if (savedCollectivityId && !isAllowed(savedCollectivityId)) {
+      localStorage.removeItem("selectedCollectivityId")
+      savedCollectivityId = null
+    }
+    const requestedId = collectivityIdFromUrl || savedCollectivityId
     // Collectivité demandée (URL ou navigateur), puis repli sur les collectivités approuvées, chacune essayée une seule fois
     const candidateIds = [...new Set([collectivityIdFromUrl, savedCollectivityId, ...approvedIds].filter(Boolean))]
 
@@ -155,7 +161,7 @@ const UserLayout = () => {
       if (res?.ok) {
         localStorage.setItem("selectedCollectivityId", id)
         setCollectivity(res.data)
-        if (collectivityIdFromUrl) setSearchParams({})
+        if (searchParams.get("collectivityId")) setSearchParams({})
         return
       }
       // Erreur serveur ou réseau : la collectivité existe peut-être, on garde la sélection sans repli
