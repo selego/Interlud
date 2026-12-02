@@ -157,22 +157,16 @@ export default function Header() {
       localStorage.removeItem("selectedCollectivityId")
       return
     }
-    try {
-      const { ok, data, code } = await api.get(`/collectivity/${collectivityId}`)
-      if (!ok) return toast.error(code || "Erreur lors de la récupération de la collectivité")
-      setCollectivity(data)
-      localStorage.setItem("selectedCollectivityId", collectivityId)
-      navigate(`/`)
-    } catch (error) {
-      console.error("Error fetching collectivity:", error)
-      toast.error("Erreur lors de la récupération de la collectivité")
-    }
+    // Même chargement que l'URL (UserLayout) : un chargement précédent encore en cours est invalidé, sa réponse tardive ignorée
+    navigate(`/?collectivityId=${collectivityId}`)
   }
 
   async function handleLogout() {
     try {
       await api.post(`/user/logout`)
       api.removeToken()
+      // Le compte suivant sur ce navigateur ne reprend pas la collectivité sélectionnée
+      localStorage.removeItem("selectedCollectivityId")
       setUser(null)
       setCollectivity(null)
       setEconomicActor(null)
@@ -266,6 +260,14 @@ export default function Header() {
               },
               text: "Paramètres"
             },
+            // Le parcours « rejoindre » n'existe que pour les acteurs publics et économiques (pas l'admin plateforme)
+            user.role !== "admin" && {
+              iconId: "fr-icon-add-line",
+              linkProps: {
+                to: "/collectivity/join"
+              },
+              text: "Rejoindre une collectivité"
+            },
             {
               iconId: "fr-icon-message-2-line",
               linkProps: {
@@ -340,7 +342,7 @@ export default function Header() {
                           {openQuickAccessDropdown === index && (
                             <div className="absolute top-9 right-0 min-w-[12rem] w-max bg-white border border-gray-200 rounded-md shadow-lg z-50">
                               <ul className="py-1">
-                                {item.menuItems.map((subItem, subIndex) => (
+                                {item.menuItems.filter(Boolean).map((subItem, subIndex) => (
                                   <li key={subIndex}>
                                     {subItem.buttonProps ? (
                                       <button {...subItem.buttonProps} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center">

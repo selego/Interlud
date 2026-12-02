@@ -2,6 +2,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import { FiArrowLeft } from "react-icons/fi";
 
 export default function View() {
@@ -9,13 +11,21 @@ export default function View() {
     const navigate = useNavigate()
     const [collectivity, setCollectivity] = useState({ name: "", population: null, description: "", department: null });
 
+    // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
+    const [loadFailed, setLoadFailed] = useState(false)
+
     const getCollectivity = async () => {
+      setLoadFailed(false)
       try {
         const { ok, data, code } = await api.get(`/collectivity/${id}`);
-        if (!ok) return toast.error(code || "Une erreur est survenue")
+        if (!ok) {
+          setLoadFailed(true)
+          return toast.error(code || "Une erreur est survenue")
+        }
         setCollectivity(data)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        setLoadFailed(true)
+        toast.error(error?.code || "Une erreur est survenue")
       }
     };
 
@@ -27,7 +37,7 @@ export default function View() {
         toast.success("Collectivité supprimée !")
         navigate("/admin/collectivity")
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     }
 
@@ -38,7 +48,7 @@ export default function View() {
         if (!ok) return toast.error(code || "Une erreur est survenue")
         toast.success("Collectivité sauvegardée !")
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
       }
     }
 
@@ -46,6 +56,9 @@ export default function View() {
         getCollectivity()
     }, [id])
 
+
+  // Formulaire vide tant que la fiche n'est pas chargée : chargement, pour ne pas enregistrer des champs vides par erreur
+  if (!collectivity._id) return loadFailed ? <LoadError onRetry={getCollectivity} backTo="/admin/collectivity" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">

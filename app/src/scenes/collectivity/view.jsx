@@ -5,6 +5,8 @@ import { FiUser, FiShield, FiClock, FiEye, FiEyeOff, FiHome, FiX } from "react-i
 import useStore from "@/services/store"
 
 import Modal from "@/components/modal"
+import Loader from "@/components/loader"
+import { SkeletonList } from "@/components/Skeleton"
 import api from "@/services/api"
 
 export default function View() {
@@ -29,11 +31,7 @@ export default function View() {
 
   // Rechargement direct : la collectivité arrive après le user, les onglets en ont besoin dès le premier rendu
   if (!user || !collectivity)
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-lg text-gray-600">Chargement...</div>
-      </div>
-    )
+    return <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">
@@ -323,9 +321,12 @@ function ResetPassword({ user }) {
 }
 
 function UserActionRightsSection({ user }) {
-  const [rights, setRights] = useState([])
+  // null tant que la recherche n'a pas répondu : « aucun droit » seulement une fois le chargement terminé
+  const [rights, setRights] = useState(null)
   const [actions, setActions] = useState([])
   const [addOpen, setAddOpen] = useState(false)
+  // Pas de droit en double sur un double-clic : bouton désactivé pendant l'envoi
+  const [isAdding, setIsAdding] = useState(false)
   const [addValues, setAddValues] = useState({ user_id: "", user_name: "", action_id: "", description: "", can_read: true, can_write: false })
   const { collectivity } = useStore()
 
@@ -348,6 +349,9 @@ function UserActionRightsSection({ user }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setRights((current) => current ?? [])
     }
   }
 
@@ -398,6 +402,7 @@ function UserActionRightsSection({ user }) {
         can_write: !!addValues.can_write
       }
 
+      setIsAdding(true)
       const { ok, code } = await api.post("/user_action_right", payload)
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setAddOpen(false)
@@ -407,6 +412,8 @@ function UserActionRightsSection({ user }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      setIsAdding(false)
     }
   }
 
@@ -445,7 +452,9 @@ function UserActionRightsSection({ user }) {
         </button>
       </div>
 
-      {rights.length === 0 ? (
+      {!rights ? (
+        <SkeletonList rows={2} />
+      ) : rights.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
           <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -594,8 +603,8 @@ function UserActionRightsSection({ user }) {
           </div>
 
           <div className="flex justify-end">
-            <button className="button-primary" onClick={handleAdd}>
-              Ajouter
+            <button className="button-primary disabled:opacity-50" onClick={handleAdd} disabled={isAdding}>
+              {isAdding ? "Ajout..." : "Ajouter"}
             </button>
           </div>
         </div>

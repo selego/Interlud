@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import { Toaster } from "react-hot-toast"
 import * as Sentry from "@sentry/browser"
@@ -116,7 +116,7 @@ const PublicLayout = () => {
 const UserLayout = () => {
   const [loading, setLoading] = useState(true)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { user, setUser, setCollectivity, setEconomicActor, setActionRights } = useStore()
+  const { user, setUser, setCollectivity, setIsCollectivityLoading, setEconomicActor, setEconomicActorLoadFailed, setActionRights } = useStore()
   
   async function fetchUser() {
     try {
@@ -136,51 +136,73 @@ const UserLayout = () => {
     }
   }
 
-  const loadCollectivity = async () => {
-    if (!user) return
-    const collectivityIdFromUrl = searchParams.get("collectivityId")
-    const savedCollectivityId = localStorage.getItem("selectedCollectivityId")
-    const collectivityId = collectivityIdFromUrl || savedCollectivityId
-    
-    if (!collectivityId) {
-      const approvedCollectivities = user.collectivities?.filter((c) => c.status === "approved") || []
-      if (approvedCollectivities.length > 0) {
-        const firstCollectivityId = approvedCollectivities[0].id
-        try {
-          const { ok, data } = await api.get(`/collectivity/${firstCollectivityId}`)
-          if (ok) {
-            localStorage.setItem("selectedCollectivityId", firstCollectivityId)
-            setCollectivity(data)
-          }
-        } catch (error) {
-          console.error("Erreur lors de l'auto-sélection de la collectivité", error)
-        }
-      }
-      return
+  // Numéro du chargement de collectivité en cours : seule la dernière requête écrit (store, navigateur), une réponse tardive est ignorée
+  const collectivityRequestRef = useRef(0)
+
+  // Retire seulement collectivityId de l'URL (les autres paramètres, ex. onglet, restent), sans nouvelle entrée d'historique
+  const clearCollectivityParam = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("collectivityId")
+    setSearchParams(next, { replace: true })
+  }
+
+  const loadCollectivity = async (requestId) => {
+    const isActive = () => collectivityRequestRef.current === requestId
+    const approvedIds = (user.collectivities || []).filter((c) => c.status === "approved").map((c) => c.id)
+    // Hors admin plateforme, seule une collectivité dont l'utilisateur est membre approuvé est ouverte (ex. sélection d'un autre compte restée dans le navigateur)
+    const isAllowed = (id) => user.role === "admin" || approvedIds.includes(id)
+    const collectivityIdFromUrl = isAllowed(searchParams.get("collectivityId")) ? searchParams.get("collectivityId") : null
+    let savedCollectivityId = localStorage.getItem("selectedCollectivityId")
+    if (savedCollectivityId && !isAllowed(savedCollectivityId)) {
+      localStorage.removeItem("selectedCollectivityId")
+      savedCollectivityId = null
     }
-    
-    try {
-      const { ok, data, code } = await api.get(`/collectivity/${collectivityId}`)
-      if (!ok) return toast.error(code || "Erreur lors de la récupération de la collectivité")
-      
-      if (collectivityIdFromUrl) {
-        localStorage.setItem("selectedCollectivityId", collectivityIdFromUrl)
-        setSearchParams({})
+    const requestedId = collectivityIdFromUrl || savedCollectivityId
+    // Collectivité demandée (URL ou navigateur), puis repli sur les collectivités approuvées, chacune essayée une seule fois
+    const candidateIds = [...new Set([collectivityIdFromUrl, savedCollectivityId, ...approvedIds].filter(Boolean))]
+
+    for (const id of candidateIds) {
+      let res = null
+      try {
+        res = await api.get(`/collectivity/${id}`)
+      } catch (error) {
+        console.error(error)
       }
-      
-      setCollectivity(data)
-    } catch (error) {
-      toast.error(error?.code || "Erreur lors de la récupération de la collectivité")
+      if (!isActive()) return
+      if (res?.ok) {
+        localStorage.setItem("selectedCollectivityId", id)
+        setCollectivity(res.data)
+        // Remplace l'entrée de l'historique : le retour arrière ne rouvre pas l'URL de sélection
+        if (searchParams.get("collectivityId")) clearCollectivityParam()
+        return
+      }
+      // Erreur serveur ou réseau : la collectivité existe peut-être, on garde la sélection sans repli
+      if (res?.status !== 404) {
+        toast.error(res?.code || "Erreur lors de la récupération de la collectivité")
+        // URL de sélection retirée : choisir à nouveau la même collectivité relance le chargement
+        if (searchParams.get("collectivityId")) clearCollectivityParam()
+        return
+      }
+      // Absence confirmée (supprimée) : on l'oublie et on essaie la suivante
+      if (id === requestedId) toast.error("Collectivité introuvable")
+      if (id === localStorage.getItem("selectedCollectivityId")) localStorage.removeItem("selectedCollectivityId")
     }
+    // Aucune collectivité disponible : état final, les pages affichent leur message
+    setCollectivity(null)
   }
 
   const loadEconomicActor = async () => {
     if (!user) return
     try {
       const { ok, data, code } = await api.get(`/economic_actor/${user.economic_actor_id}`)
-      if (!ok) return toast.error(code || "Erreur lors de la récupération de l'acteur économique")
+      if (!ok) {
+        setEconomicActorLoadFailed(true)
+        return toast.error(code || "Erreur lors de la récupération de l'acteur économique")
+      }
+      setEconomicActorLoadFailed(false)
       setEconomicActor(data)
     } catch (error) {
+      setEconomicActorLoadFailed(true)
       toast.error(error?.code || "Erreur lors de la récupération de l'acteur économique")
     }
   }
@@ -190,8 +212,18 @@ const UserLayout = () => {
   }, [])
 
   useEffect(() => {
-    loadCollectivity()
-    if (user && user?.role === "economic_actor") loadEconomicActor()
+    if (!user) return
+    if (user.role === "economic_actor") loadEconomicActor()
+    const requestId = ++collectivityRequestRef.current
+    setIsCollectivityLoading(true)
+    // Fin du chargement de la collectivité, réussi ou non : les pages passent du squelette à leur contenu ou à leur état vide
+    loadCollectivity(requestId).finally(() => {
+      if (collectivityRequestRef.current === requestId) setIsCollectivityLoading(false)
+    })
+    // Nouvelle sélection (URL) ou démontage : la requête en cours n'écrit plus rien
+    return () => {
+      collectivityRequestRef.current++
+    }
   }, [user, searchParams])
 
   if (loading) return <Loader />
