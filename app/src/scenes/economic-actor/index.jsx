@@ -6,25 +6,45 @@ import { useNavigate } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
 import { SkeletonRows } from "@/components/Skeleton"
+import LoadError from "@/components/LoadError"
 
 export default function EconomicActor() {
   const navigate = useNavigate()
   // null tant que la recherche n'a pas répondu : « chargement » et « aucun membre » ne s'affichent pas pareil
   const [users, setUsers] = useState(null)
+  const [usersLoadFailed, setUsersLoadFailed] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const { economicActor, user } = useStore()
+  const { economicActor, setEconomicActor, economicActorLoadFailed, setEconomicActorLoadFailed, user } = useStore()
 
   const fetchUsers = async () => {
     if (!economicActor?._id) return
+    setUsersLoadFailed(false)
     try {
       const { ok, data, code } = await api.post("/user/search", { economic_actor_id: economicActor._id })
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setUsersLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setUsers(data)
     } catch (error) {
+      setUsersLoadFailed(true)
       toast.error(error.code || "Une erreur est survenue")
-    } finally {
-      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
-      setUsers((current) => current ?? [])
+    }
+  }
+
+  // Acteur économique non chargé par UserLayout (erreur) : nouvel essai depuis la page
+  const retryEconomicActor = async () => {
+    setEconomicActorLoadFailed(false)
+    try {
+      const { ok, data, code } = await api.get(`/economic_actor/${user.economic_actor_id}`)
+      if (!ok) {
+        setEconomicActorLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
+      setEconomicActor(data)
+    } catch (error) {
+      setEconomicActorLoadFailed(true)
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -47,6 +67,10 @@ export default function EconomicActor() {
       </div>
     )
   }
+
+  // Échec du chargement de l'acteur économique ou de ses membres : message et « Réessayer » au lieu du squelette sans fin
+  if ((!economicActor && economicActorLoadFailed) || (!users && usersLoadFailed))
+    return <LoadError onRetry={economicActor ? fetchUsers : retryEconomicActor} />
 
   return (
     <div className="p-8">

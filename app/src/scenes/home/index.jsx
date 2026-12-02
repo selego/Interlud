@@ -116,7 +116,7 @@ const buildEmissionChart = (em, sheetsWithExpost) => {
 
 
 export default function Home() {
-  const { user, collectivity } = useStore()
+  const { user, collectivity, isCollectivityLoading } = useStore()
   const navigate = useNavigate()
   const [activeIndicator, setActiveIndicator] = useState("GES")
   const [data, setData] = useState(null)
@@ -172,6 +172,13 @@ export default function Home() {
     load()
   }, [collectivity])
 
+  // Chargement terminé sans collectivité (supprimée, aucune approuvée) : message au lieu d'un chargement sans fin
+  if (!collectivity && !isCollectivityLoading)
+    return (
+      <div className="p-8">
+        <p className="text-gray-600">Aucune collectivité disponible.</p>
+      </div>
+    )
   if (!collectivity || !ready) return <Loader />
 
   const onboardingSteps = [

@@ -12,6 +12,9 @@ const store = create((set) => ({
 
   economicActor: null,
   setEconomicActor: (economicActor) => set(() => ({ economicActor })),
+  // Vrai si UserLayout n'a pas pu charger l'acteur économique du user (la page Membres propose alors de réessayer)
+  economicActorLoadFailed: false,
+  setEconomicActorLoadFailed: (economicActorLoadFailed) => set(() => ({ economicActorLoadFailed })),
 
   userActionRights: [],
   setActionRights: (userActionRights) => set(() => ({ userActionRights }))

@@ -6,6 +6,7 @@ import toast from "react-hot-toast"
 import Select from "@/components/Select"
 import { SkeletonList } from "@/components/Skeleton"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 
 export default function View() {
   const navigate = useNavigate();
@@ -24,12 +25,20 @@ export default function View() {
       linked_action_name: ""
     });
 
+    // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
+    const [loadFailed, setLoadFailed] = useState(false)
+
     const getIndicator = async () => {
+      setLoadFailed(false)
       try {
         const { ok, data, code } = await api.get(`/indicator/${id}`);
-        if (!ok) return toast.error(code || "Une erreur est survenue")
+        if (!ok) {
+          setLoadFailed(true)
+          return toast.error(code || "Une erreur est survenue")
+        }
         setIndicator(data)
       } catch (error) {
+        setLoadFailed(true)
         toast.error(error?.code || "Une erreur est survenue")
       }
     };
@@ -39,7 +48,7 @@ export default function View() {
     }, [id])
 
   // Formulaire vide tant que l'indicateur n'est pas chargé : chargement, pour ne pas enregistrer des champs vides par erreur
-  if (!indicator._id) return <Loader />
+  if (!indicator._id) return loadFailed ? <LoadError onRetry={getIndicator} backTo="/admin/indicator" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">            
