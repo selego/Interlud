@@ -30,7 +30,10 @@ const ERROR_CODES = {
   TOO_MANY_REQUESTS: 'Trop de tentatives, veuillez réessayer plus tard',
   ACCOUNT_INACTIVE: 'Votre compte est désactivé, veuillez contacter le support',
   ACTION_NAME_TOO_LONG: 'Le nom de l\'action ne doit pas dépasser 150 caractères',
+  FAQ_NOT_IMPORTED: "Importez d'abord la FAQ actuelle avant d'ajouter une question",
   ACTION_NAME_INVALID_CHARACTERS: 'Le nom de l\'action contient des caractères non acceptés : / \\ : * ? " < > | # & %',
+  INVALID_URL: 'Lien invalide : l\'adresse doit commencer par http:// ou https://',
+  RESOURCE_LIST_OUTDATED: 'La liste des ressources a changé entre-temps : rechargez la page puis recommencez',
 };
 
 module.exports = ERROR_CODES;

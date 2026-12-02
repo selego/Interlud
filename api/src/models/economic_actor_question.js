@@ -17,10 +17,12 @@ const Schema = new mongoose.Schema(
         name: String,
       },
     ],
+    // Section (étape) du questionnaire, ex. « Votre entreprise ». Sans section : étape « Questions générales »
+    section: { type: String, trim: true, default: '' },
     order: { type: Number, default: 0 },
     // Une question désactivée n'est plus proposée aux acteurs ; ses réponses sont conservées
     active: { type: Boolean, default: true },
-    // Question obligatoire : signalée à l'acteur tant qu'elle est sans réponse, sans bloquer l'enregistrement automatique
+    // Question obligatoire : l'acteur doit y répondre pour passer à l'étape suivante (l'API accepte toujours une réponse vide)
     required: { type: Boolean, default: false },
   },
   { timestamps: true },
