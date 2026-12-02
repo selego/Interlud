@@ -16,18 +16,13 @@ const Collectivity = require('../src/models/collectivity');
 const CharterAction = require('../src/models/charter_action');
 
 // Territoires Asana à traiter à part : nom Asana → nom de la collectivité Evalud, ou null = ne pas importer.
-// Prioritaire sur le fichier de correspondance. Les cas ci-dessous ne sont pas encore tranchés : ils restent écartés.
+// Prioritaire sur le fichier de correspondance (Genevois et Grand Douaisis sont résolus par le fichier).
 const TERRITORY_OVERRIDES = {
-  // Le fichier de correspondance indique Chartres Métropole, sans doute à tort (Communauté urbaine d'Arras ?)
-  CU_Arras: null,
-  // Communes, absentes d'Evalud
+  // Le fichier de correspondance valide Chartres Métropole par erreur
+  CU_Arras: "Communauté urbaine d'Arras",
+  // Communes, absentes d'Evalud : à créer avant l'import
   'Ville de Paris': null,
   'Ville de Nice': null,
-  // Annemasse-Les Voirons-Agglomération ou Communauté de communes du Genevois ?
-  'Pôle métropolitain du Genevois français': null,
-  // Un projet par EPCI, à confirmer
-  'SCOT du Grand Douaisis (Douaisis Agglo)': null,
-  "SCOT Grand Douaisis (Cœur d'Ostrevent)": null,
 };
 
 // Catégorie de la charte (colonne « Type d'action ») → onglet de la fiche du catalogue (excel_worksheetname).
