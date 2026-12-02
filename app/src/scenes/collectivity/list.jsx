@@ -5,6 +5,7 @@ import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
+import { SkeletonRows } from "@/components/Skeleton"
 
 const ROLE_LABELS = {
   user: "Utilisateur",
@@ -20,9 +21,10 @@ const ROLE_COLORS = {
 
 export default function List() {
   const navigate = useNavigate()
-  const [users, setUsers] = useState([])
+  // null tant que la recherche n'a pas répondu : « chargement » et « aucun membre » ne s'affichent pas pareil
+  const [users, setUsers] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const { collectivity } = useStore()
+  const { collectivity, isCollectivityLoading: isStoreCollectivityLoading } = useStore()
 
   const fetchUsers = async () => {
     if (!collectivity?._id) return
@@ -32,6 +34,9 @@ export default function List() {
       setUsers(data)
     } catch (error) {
       toast.error("Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setUsers((current) => current ?? [])
     }
   }
 
@@ -39,7 +44,10 @@ export default function List() {
     fetchUsers()
   }, [collectivity])
 
-  if (!collectivity) {
+  // La collectivité du store arrive après le user (UserLayout) : chargement tant que UserLayout n'a pas fini (réussi ou non)
+  const isCollectivityLoading = !collectivity && isStoreCollectivityLoading
+
+  if (!collectivity && !isCollectivityLoading) {
     return (
       <div className="p-8">
         <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
@@ -54,7 +62,7 @@ export default function List() {
     )
   }
 
-  if (users.length === 0)
+  if (users?.length === 0)
     return (
       <div className="p-8">
         <div className="flex justify-between items-center mb-6">
@@ -75,7 +83,7 @@ export default function List() {
     <div className="p-8">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Membres de {collectivity?.name}</h1>
-        <button onClick={() => setIsModalOpen(true)} className="button-primary">
+        <button onClick={() => setIsModalOpen(true)} disabled={!collectivity} className="button-primary disabled:opacity-50">
           Inviter un membre
         </button>
       </div>
@@ -92,7 +100,8 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {users.map((user) => {
+          {!users && <SkeletonRows rows={4} cols={6} />}
+          {users?.map((user) => {
             const collectivityData = user.collectivities?.find((c) => c.id === collectivity._id)
             return (
               <tr key={user._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/collectivity/${user._id}`)}>
@@ -184,7 +193,8 @@ const InviteMemberModal = ({ isOpen, onClose, collectivity, onSuccess }) => {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                handleInvite()
+                // Pas de second envoi pendant que le premier est en cours
+                if (!loading) handleInvite()
               }
             }}
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"

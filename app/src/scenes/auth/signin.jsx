@@ -26,7 +26,9 @@ export default () => {
       if (userActionRights) setActionRights(userActionRights)
       if (collectivity) setCollectivity(collectivity)
       if (economicActor) setEconomicActor(economicActor)
-      if (collectivity && !localStorage.getItem("selectedCollectivityId")) localStorage.setItem("selectedCollectivityId", collectivity._id)
+      // Nouvelle session : la sélection d'un compte précédent sur ce navigateur est remplacée
+      if (collectivity) localStorage.setItem("selectedCollectivityId", collectivity._id)
+      else localStorage.removeItem("selectedCollectivityId")
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
     }
