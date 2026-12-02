@@ -159,7 +159,7 @@ const UserLayout = () => {
         return
       }
       // Erreur serveur ou réseau : la collectivité existe peut-être, on garde la sélection sans repli
-      if (res?.code !== "NOT_FOUND") {
+      if (res?.status !== 404) {
         toast.error(res?.code || "Erreur lors de la récupération de la collectivité")
         return
       }

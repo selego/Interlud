@@ -157,16 +157,8 @@ export default function Header() {
       localStorage.removeItem("selectedCollectivityId")
       return
     }
-    try {
-      const { ok, data, code } = await api.get(`/collectivity/${collectivityId}`)
-      if (!ok) return toast.error(code || "Erreur lors de la récupération de la collectivité")
-      setCollectivity(data)
-      localStorage.setItem("selectedCollectivityId", collectivityId)
-      navigate(`/`)
-    } catch (error) {
-      console.error("Error fetching collectivity:", error)
-      toast.error("Erreur lors de la récupération de la collectivité")
-    }
+    // Même chargement que l'URL (UserLayout) : un chargement précédent encore en cours est invalidé, sa réponse tardive ignorée
+    navigate(`/?collectivityId=${collectivityId}`)
   }
 
   async function handleLogout() {
