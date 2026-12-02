@@ -5,6 +5,7 @@ import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import ResultsHidden from "@/components/ResultsHidden"
 import { areResultsHidden } from "@/utils/results"
+import Loader from "@/components/loader"
 
 // ============================================================================
 // Métadonnées d'affichage par clé d'indicateur renvoyée par /excel/home_aggregation
@@ -115,7 +116,7 @@ const buildEmissionChart = (em, sheetsWithExpost) => {
 
 
 export default function Home() {
-  const { user, collectivity } = useStore()
+  const { user, collectivity, isCollectivityLoading } = useStore()
   const navigate = useNavigate()
   const [activeIndicator, setActiveIndicator] = useState("GES")
   const [data, setData] = useState(null)
@@ -171,11 +172,14 @@ export default function Home() {
     load()
   }, [collectivity])
 
-  if (!collectivity || !ready) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-lg text-gray-600">Chargement…</div>
-    </div>
-  )
+  // Chargement terminé sans collectivité (supprimée, aucune approuvée) : message au lieu d'un chargement sans fin
+  if (!collectivity && !isCollectivityLoading)
+    return (
+      <div className="p-8">
+        <p className="text-gray-600">Aucune collectivité disponible.</p>
+      </div>
+    )
+  if (!collectivity || !ready) return <Loader />
 
   const onboardingSteps = [
     { label: "Créer votre première action", done: allActions.length > 0, link: "/actions" },

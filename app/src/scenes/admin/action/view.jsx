@@ -2,6 +2,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import Select from "@/components/Select"
 import { FiArrowLeft } from "react-icons/fi"
 import { FORBIDDEN_CHARACTERS_HINT, ACTION_NAME_ERRORS, ACTION_NAME_MAX_LENGTH, getActionNameError } from "@/utils/fileName"
@@ -12,6 +14,8 @@ export default function View() {
   const [parentActions, setParentActions] = useState([])
   const [collectivities, setCollectivities] = useState([])
   const [deleting, setDeleting] = useState(false)
+  // Pas de double enregistrement sur un double-clic : boutons désactivés pendant l'envoi
+  const [isSaving, setIsSaving] = useState(false)
   const [nameError, setNameError] = useState("")
   // Nom chargé : une action au nom plus ancien reste modifiable tant que son nom ne change pas
   const [savedName, setSavedName] = useState("")
@@ -46,7 +50,7 @@ export default function View() {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setCollectivities(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -56,18 +60,26 @@ export default function View() {
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setParentActions(data)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
+  // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
+  const [loadFailed, setLoadFailed] = useState(false)
+
   const getAction = async () => {
+    setLoadFailed(false)
     try {
       const { ok, data, code } = await api.get(`/action/${id}`);
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setAction(data)
       setSavedName(data.name)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      setLoadFailed(true)
+      toast.error(error?.code || "Une erreur est survenue")
     }
   };
 
@@ -84,7 +96,7 @@ export default function View() {
       navigate("/admin/action")
     } catch (error) {
       setDeleting(false)
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
     }
   }
 
@@ -94,13 +106,16 @@ export default function View() {
       if (error) return setNameError(error)
     }
     try {
+      setIsSaving(true)
       const { ok, data, code } = await api.put(`/action/${id}`, action);
       if (ACTION_NAME_ERRORS.includes(code)) return setNameError(code)
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setSavedName(data.name)
       toast.success("Action sauvegardée !")
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -121,12 +136,16 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
   )
+
+  // Formulaire vide tant que la fiche n'est pas chargée : chargement, pour ne pas enregistrer des champs vides par erreur
+  if (!action._id) return loadFailed ? <LoadError onRetry={getAction} backTo="/admin/action" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">
@@ -173,9 +192,10 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
           </div>
@@ -464,9 +484,10 @@ export default function View() {
       </button>
       <button
         onClick={handleSave}
-        className="button-primary"
+        disabled={isSaving}
+        className="button-primary disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Enregistrer
+        {isSaving ? "Enregistrement..." : "Enregistrer"}
       </button>
     </div>
           </div>

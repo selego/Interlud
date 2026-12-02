@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Routes, Route, useParams } from "react-router-dom";
 import api from "@/services/api";
 import toast from "react-hot-toast";
+import Loader from "@/components/loader";
 
 import Dashboard from "./dashboard";
 import ParentDashboard from "./parent-dashboard";
@@ -53,11 +54,7 @@ export default function Index() {
     </div>
   );
 
-  if (!action) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-lg text-gray-600">Chargement...</div>
-    </div>
-  );
+  if (!action) return <Loader />;
 
   return (
     <>
@@ -70,9 +67,7 @@ export default function Index() {
         path="/parent-dashboard"
         element={
           !action.collectivity_id && !collectivity && user?.role !== "economic_actor" ? (
-            <div className="flex items-center justify-center min-h-screen">
-              <div className="text-lg text-gray-600">Chargement...</div>
-            </div>
+            <Loader />
           ) : areActionResultsHidden(user, action, action.collectivity_id || collectivity) ? (
             <div className="p-8">
               <ResultsHidden />

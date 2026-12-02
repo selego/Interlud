@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import { SkeletonRows } from "@/components/Skeleton"
 import Pagination from "@/components/pagination"
 import { VALUE_TYPE_LABELS } from "@/utils/constants"
 
 export default function List() {
   const navigate = useNavigate()
-  const [indicators, setIndicators] = useState([])
+  // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
+  const [indicators, setIndicators] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ page : 0, limit : 10 })
   const [total, setTotal] = useState(0)
@@ -19,7 +21,10 @@ export default function List() {
       setIndicators(data)
       setTotal(total)
     } catch (error) {
-      toast.error(error || "Une erreur est survenue")
+      toast.error(error?.code || "Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setIndicators((current) => current ?? [])
     }
   };
 
@@ -44,7 +49,8 @@ export default function List() {
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {indicators.map((indicator) => (
+          {!indicators && <SkeletonRows cols={5} />}
+          {indicators?.map((indicator) => (
             <tr key={indicator._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/indicator/${indicator._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{indicator.name}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{indicator.value_unit}</td>
@@ -66,14 +72,19 @@ const AddIndicatorModal = ({ isOpen, onClose }) => {
     const navigate = useNavigate()
     const [name, setName] = useState("")
 
+    // Pas de double création sur un double-clic : bouton désactivé pendant l'envoi
+    const [isCreating, setIsCreating] = useState(false)
     const createIndicator = async () => {
       try {
         if (!name.trim()) return toast.error("Veuillez entrer un nom pour l'indicateur")
+        setIsCreating(true)
         const { ok, data } = await api.post("/indicator/", { name })
         if (!ok) return toast.error(data.code || "Une erreur est survenue")
         navigate(`/admin/indicator/${data._id}`)
       } catch (error) {
-        toast.error(error || "Une erreur est survenue")
+        toast.error(error?.code || "Une erreur est survenue")
+      } finally {
+        setIsCreating(false)
       }
     }
 
@@ -98,8 +109,8 @@ const AddIndicatorModal = ({ isOpen, onClose }) => {
         </div>
 
         <div className="flex justify-end gap-3">
-          <button onClick={createIndicator} className="button-primary">
-            Créer
+          <button onClick={createIndicator} disabled={isCreating} className="button-primary disabled:opacity-50">
+            {isCreating ? "Création..." : "Créer"}
           </button>
         </div>
       </div>
