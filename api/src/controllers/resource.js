@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const passport = require('passport');
+const mongoose = require('mongoose');
 const Resource = require('../models/resource');
 const ERROR_CODES = require('../utils/errorCodes');
 const { capture } = require('../services/sentry');
@@ -50,18 +51,26 @@ router.post('/', passport.authenticate('admin', { session: false, failWithError:
 
 // Réordonnancement en une seule requête : liste complète des ids dans le nouvel ordre.
 // La liste doit correspondre exactement aux ressources existantes (sinon elle est périmée) : chaque ressource reçoit
-// alors un rang absolu, donc une écriture interrompue se corrige en renvoyant la même liste.
+// alors un rang absolu. Contrôle et écriture dans une transaction : tout ou rien (nécessite un replica set).
 router.put('/reorder', passport.authenticate('admin', { session: false, failWithError: true }), async (req, res) => {
   try {
-    const { ids } = req.body;
-    if (!Array.isArray(ids) || !ids.every(isObjectId) || new Set(ids).size !== ids.length) {
+    if (!Array.isArray(req.body.ids) || !req.body.ids.every(isObjectId)) {
       return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     }
-    const existing = await Resource.find({}, '_id');
-    if (existing.length !== ids.length || !existing.every((r) => ids.includes(r._id.toString()))) {
-      return res.status(409).send({ ok: false, code: ERROR_CODES.RESOURCE_LIST_OUTDATED });
-    }
-    await Resource.bulkWrite(ids.map((id, order) => ({ updateOne: { filter: { _id: id }, update: { $set: { order } } } })));
+    // Ids en minuscules, comme ObjectId.toString(), pour la détection des doublons et la comparaison avec la base
+    const ids = req.body.ids.map((id) => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    let outdated = false;
+    await mongoose.connection.transaction(async (session) => {
+      const existing = await Resource.find({}, '_id', { session });
+      outdated = existing.length !== ids.length || !existing.every((r) => ids.includes(r._id.toString()));
+      if (outdated) return;
+      await Resource.bulkWrite(
+        ids.map((id, order) => ({ updateOne: { filter: { _id: id }, update: { $set: { order } } } })),
+        { session },
+      );
+    });
+    if (outdated) return res.status(409).send({ ok: false, code: ERROR_CODES.RESOURCE_LIST_OUTDATED });
     const data = await Resource.find({}).sort({ order: 1, createdAt: 1 });
     return res.status(200).send({ ok: true, data });
   } catch (error) {

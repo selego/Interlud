@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 
 const User = require('../src/models/user');
 const Resource = require('../src/models/resource');
@@ -41,11 +42,25 @@ Resource.find = () => {
   query.sort = async () => sortedResources();
   return query;
 };
-Resource.bulkWrite = async (operations) => {
-  for (const { updateOne } of operations) {
+// Transaction simulée : en cas d'erreur, les rangs d'avant sont restaurés (rollback)
+const SESSION = { simulated: true };
+let failBulkWriteAfter = null; // nombre d'écritures avant l'échec simulé du bulkWrite
+mongoose.connection.transaction = async (fn) => {
+  const orders = resources.map((r) => [r, r.order]);
+  try {
+    return await fn(SESSION);
+  } catch (error) {
+    for (const [resource, order] of orders) resource.order = order;
+    throw error;
+  }
+};
+Resource.bulkWrite = async (operations, options) => {
+  assert.equal(options?.session, SESSION, 'bulkWrite hors transaction');
+  operations.forEach(({ updateOne }, index) => {
+    if (index === failBulkWriteAfter) throw new Error('échec simulé au milieu du bulkWrite');
     const resource = resources.find((r) => r._id === updateOne.filter._id);
     if (resource) Object.assign(resource, updateOne.update.$set);
-  }
+  });
 };
 Resource.findOne = () => ({ sort: async () => resources[resources.length - 1] || null });
 Resource.findById = async (id) => resources.find((r) => r._id === id) || null;
@@ -89,6 +104,7 @@ before(async () => {
 after(() => server.close());
 
 beforeEach(() => {
+  failBulkWriteAfter = null;
   resources = [makeResource({ _id: RES_1, title: 'Replay', url: 'https://example.org/replay', order: 0 })];
 });
 
@@ -189,4 +205,21 @@ test('Réordonnancement : liste périmée ou invalide refusée, aucun rang modif
     assert.equal((await call('PUT', '/resource/reorder', 'admin', { ids })).status, 400, String(ids));
   }
   assert.deepEqual(resources.map((r) => r.order), [0, 1, 2]);
+});
+
+test('Réordonnancement : échec au milieu de l\'écriture, transaction annulée, aucun rang modifié', async () => {
+  threeResources();
+  failBulkWriteAfter = 1; // le premier rang est écrit, puis l'écriture échoue
+  const res = await call('PUT', '/resource/reorder', 'admin', { ids: [RES_3, RES_2, RES_1] });
+  assert.equal(res.status, 500);
+  assert.deepEqual(resources.map((r) => r.order), [0, 1, 2]);
+});
+
+test('Réordonnancement : ids valides en majuscules acceptés', async () => {
+  threeResources();
+  const res = await call('PUT', '/resource/reorder', 'admin', { ids: [RES_3.toUpperCase(), RES_2, RES_1] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(sortedResources().map((r) => r._id), [RES_3, RES_2, RES_1]);
+  // Le même id en deux casses reste un doublon
+  assert.equal((await call('PUT', '/resource/reorder', 'admin', { ids: [RES_1.toUpperCase(), RES_1, RES_2] })).status, 400);
 });
