@@ -13,6 +13,11 @@ const COLLECTIVITY_UPDATABLE_FIELDS = ['name', 'description', 'department', 'pop
 
 router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    // Fiche réservée aux admins de la plateforme et aux membres approuvés de la collectivité (acteurs économiques compris)
+    if (req.user.role !== 'admin' && !req.user.collectivities.some((c) => c.id === req.params.id && c.status === 'approved')) {
+      return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    }
+
     const collectivity = await Collectivity.findById(req.params.id);
     if (!collectivity) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
 
