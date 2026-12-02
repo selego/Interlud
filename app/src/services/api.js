@@ -11,6 +11,7 @@ const handleInactiveAccount = (response, res) => {
   if (response.status !== 401 || res?.code !== ACCOUNT_INACTIVE_CODE) return
   API.removeToken()
   API.post("/user/logout").catch(() => {})
+  localStorage.removeItem("selectedCollectivityId")
   const { setUser, setCollectivity, setEconomicActor, setActionRights } = store.getState()
   setUser(null)
   setCollectivity(null)

@@ -27,8 +27,8 @@ module.exports = function (app) {
       try {
         const user = await User.findOne({ _id: jwtPayload._id });
         if (!user) return done(null, false);
-        if (user.role !== 'user' && user.role !== 'economic_actor') return done(null, false);
         if (user.status === 'inactive') return done(inactiveAccountError(), false);
+        if (user.role !== 'user' && user.role !== 'economic_actor') return done(null, false);
         Sentry.setUser({ id: user._id.toString(), username: user.name, email: user.email });
         return done(null, user);
       } catch (error) {
@@ -43,8 +43,8 @@ module.exports = function (app) {
       try {
         const user = await User.findOne({ _id: jwtPayload._id });
         if (!user) return done(null, false);
-        if (user.role !== 'admin') return done(null, false);
         if (user.status === 'inactive') return done(inactiveAccountError(), false);
+        if (user.role !== 'admin') return done(null, false);
         Sentry.setUser({ id: user._id.toString(), username: user.name, email: user.email });
         return done(null, user);
       } catch (error) {

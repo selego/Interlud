@@ -128,10 +128,13 @@ router.post('/signin', async (req, res) => {
 
     // Compte sans mot de passe (SSO, invitation non acceptée) : bcrypt rejetterait tout de suite un hash vide,
     // ce qui révélerait le compte par le temps de réponse. On compare donc contre le hash factice.
-    let match = config.ENVIRONMENT === 'development';
-    if (!match && user.password) match = await user.comparePassword(password);
-    if (!match && !user.password) await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
-    if (!match) return res.status(401).send({ ok: false, code: ERROR_CODES.EMAIL_OR_PASSWORD_INVALID });
+    let match = false;
+    if (user.password) match = await user.comparePassword(password);
+    else await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    // En développement, connexion possible sans le bon mot de passe, sauf pour un compte désactivé :
+    // le statut inactif n'est signalé qu'après un mot de passe réellement correct.
+    const devBypass = config.ENVIRONMENT === 'development' && user.status !== 'inactive';
+    if (!match && !devBypass) return res.status(401).send({ ok: false, code: ERROR_CODES.EMAIL_OR_PASSWORD_INVALID });
     if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
     const userActionRights = await UserActionRightObject.find({ user_id: user._id });
