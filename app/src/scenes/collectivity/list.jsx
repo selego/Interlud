@@ -2,7 +2,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import { useState, useEffect } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
 import { SkeletonRows } from "@/components/Skeleton"
@@ -24,8 +24,7 @@ export default function List() {
   // null tant que la recherche n'a pas répondu : « chargement » et « aucun membre » ne s'affichent pas pareil
   const [users, setUsers] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const { collectivity, user } = useStore()
-  const [searchParams] = useSearchParams()
+  const { collectivity, isCollectivityLoading: isStoreCollectivityLoading } = useStore()
 
   const fetchUsers = async () => {
     if (!collectivity?._id) return
@@ -35,6 +34,9 @@ export default function List() {
       setUsers(data)
     } catch (error) {
       toast.error("Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setUsers((current) => current ?? [])
     }
   }
 
@@ -42,8 +44,8 @@ export default function List() {
     fetchUsers()
   }, [collectivity])
 
-  // La collectivité du store arrive après le user (UserLayout) : tant qu'elle peut encore arriver, on affiche le chargement
-  const isCollectivityLoading = !collectivity && (searchParams.get("collectivityId") || localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
+  // La collectivité du store arrive après le user (UserLayout) : chargement tant que UserLayout n'a pas fini (réussi ou non)
+  const isCollectivityLoading = !collectivity && isStoreCollectivityLoading
 
   if (!collectivity && !isCollectivityLoading) {
     return (

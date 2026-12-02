@@ -21,6 +21,9 @@ export default function List() {
       setTotal(total)
     } catch (error) {
       toast.error(error || "Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setIndicators((current) => current ?? [])
     }
   };
 

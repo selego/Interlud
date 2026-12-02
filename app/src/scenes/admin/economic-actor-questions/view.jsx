@@ -205,6 +205,9 @@ function LinkedActions({ question, setQuestion }) {
       setActions(data)
     } catch (error) {
       toast.error(error.code || "Erreur lors de la récupération des actions globales")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setActions((current) => current ?? [])
     }
   }
 

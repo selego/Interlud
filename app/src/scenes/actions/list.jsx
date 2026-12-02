@@ -31,7 +31,7 @@ export default function List() {
   const [actions, setActions] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ pilote: "", budget_min: "", budget_max: "" })
-  const { collectivity, user } = useStore()
+  const { collectivity, user, isCollectivityLoading } = useStore()
   // Filtres de la recherche dont le résultat est affiché : l'écran « Créez votre première action » ne dépend pas
   // des filtres en cours de saisie (pas de bascule ni de perte des filtres pendant la nouvelle recherche)
   const resultFilters = useRef(filters)
@@ -46,6 +46,9 @@ export default function List() {
       setActions(data)
     } catch (error) {
       toast.error(error.message || "Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setActions((current) => current ?? [])
     }
   };
 
@@ -59,7 +62,8 @@ export default function List() {
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold mb-6">Liste des Actions</h1>
-        <SkeletonList rows={6} />
+        {/* Squelette seulement tant que UserLayout charge la collectivité ; ensuite (supprimée, aucune) : message explicite */}
+        {isCollectivityLoading ? <SkeletonList rows={6} /> : <p className="text-gray-600">Aucune collectivité sélectionnée.</p>}
       </div>
     )
 

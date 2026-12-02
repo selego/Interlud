@@ -112,7 +112,7 @@ const PublicLayout = () => {
 const UserLayout = () => {
   const [loading, setLoading] = useState(true)
   const [searchParams, setSearchParams] = useSearchParams()
-  const { user, setUser, setCollectivity, setEconomicActor, setActionRights } = useStore()
+  const { user, setUser, setCollectivity, setIsCollectivityLoading, setEconomicActor, setActionRights } = useStore()
   
   async function fetchUser() {
     try {
@@ -157,7 +157,16 @@ const UserLayout = () => {
     
     try {
       const { ok, data, code } = await api.get(`/collectivity/${collectivityId}`)
-      if (!ok) return toast.error(code || "Erreur lors de la récupération de la collectivité")
+      if (!ok) {
+        toast.error(code || "Erreur lors de la récupération de la collectivité")
+        // Collectivité enregistrée dans le navigateur supprimée ou inaccessible : on l'oublie et on retombe une seule fois
+        // sur la première collectivité approuvée (plus d'identifiant enregistré au second appel, donc pas de boucle)
+        if (!collectivityIdFromUrl && savedCollectivityId) {
+          localStorage.removeItem("selectedCollectivityId")
+          return loadCollectivity()
+        }
+        return
+      }
       
       if (collectivityIdFromUrl) {
         localStorage.setItem("selectedCollectivityId", collectivityIdFromUrl)
@@ -186,7 +195,8 @@ const UserLayout = () => {
   }, [])
 
   useEffect(() => {
-    loadCollectivity()
+    // Fin du chargement de la collectivité, réussi ou non : les pages passent du squelette à leur contenu ou à leur état vide
+    if (user) loadCollectivity().finally(() => setIsCollectivityLoading(false))
     if (user && user?.role === "economic_actor") loadEconomicActor()
   }, [user, searchParams])
 

@@ -18,7 +18,7 @@ const SITUATION_LABELS = { init: "Initiale", ref: "Référence", prev: "Prévisi
 const SITUATION_ORDER = ["init", "ref", "prev", "expost"]
 
 export default function Index() {
-  const { collectivity, user } = useStore()
+  const { collectivity, user, isCollectivityLoading: isStoreCollectivityLoading } = useStore()
   const [searchParams] = useSearchParams()
   const [configActions, setConfigActions] = useState([])
   // Vrai jusqu'à la réponse de la recherche : l'état « aucune donnée » ne s'affiche qu'une fois le chargement terminé
@@ -94,7 +94,7 @@ export default function Index() {
   }, [activeConfigIndex])
 
   // Sans collectivité sélectionnée ni en cours de chargement (UserLayout), aucune recherche ne part : état vide
-  const isCollectivityLoading = !collectivity && (searchParams.get("collectivityId") || localStorage.getItem("selectedCollectivityId") || user?.collectivities?.some((c) => c.status === "approved"))
+  const isCollectivityLoading = !collectivity && isStoreCollectivityLoading
 
   if (isConfigLoading && (collectivity || isCollectivityLoading)) {
     return (

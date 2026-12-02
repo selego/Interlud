@@ -349,6 +349,9 @@ function UserActionRightsSection({ user }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setRights((current) => current ?? [])
     }
   }
 

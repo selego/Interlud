@@ -148,6 +148,9 @@ function RightsTab({ user }) {
     } catch (error) {
       console.error("Error fetching user action rights:", error)
       toast.error("Erreur lors de la récupération des droits")
+    } finally {
+      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
+      setUserActionRights((current) => current ?? [])
     }
   }
 

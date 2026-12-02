@@ -6,6 +6,9 @@ const store = create((set) => ({
 
   collectivity: null,
   setCollectivity: (collectivity) => set(() => ({ collectivity })),
+  // Vrai tant que UserLayout n'a pas fini de charger la collectivité sélectionnée (URL, navigateur ou première approuvée)
+  isCollectivityLoading: true,
+  setIsCollectivityLoading: (isCollectivityLoading) => set(() => ({ isCollectivityLoading })),
 
   economicActor: null,
   setEconomicActor: (economicActor) => set(() => ({ economicActor })),
