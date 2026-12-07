@@ -1,7 +1,8 @@
 /* eslint-env node */
 // Actions de charte :
 // - règles du script d'import (catégorie → fiche, LUD+, statut, territoire, garde-fou de la base, upsert) ;
-// - POST /charter_action/search : admin plateforme, ou collectivités dont l'utilisateur est membre approuvé.
+// - POST /charter_action/search : admin plateforme, ou collectivités dont l'utilisateur est membre approuvé ;
+// - PUT /charter_action/:id : lien vers l'action créée, mêmes droits que la création d'action, même collectivité, une seule fois.
 // Lancer : npm test (aucune connexion MongoDB nécessaire, le modèle est simulé en mémoire).
 process.env.SECRET = 'test-secret';
 
@@ -13,6 +14,7 @@ const jwt = require('jsonwebtoken');
 
 const User = require('../src/models/user');
 const CharterAction = require('../src/models/charter_action');
+const Action = require('../src/models/action');
 const { worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, buildUpsert, resolveTerritory, normalizeText } = require('../script/import_charter_actions');
 
 describe("Script d'import : règles de conversion", () => {
@@ -197,5 +199,98 @@ describe('POST /charter_action/search', () => {
   test('identifiant de collectivité qui n’est pas une chaîne : refusé', async () => {
     assert.equal((await search('memberA', { collectivity_id: { $ne: null } })).status, 400);
     assert.equal(matched, undefined);
+  });
+});
+
+const CHARTER_ID = '64b000000000000000000001';
+const ACTION_A = '64b0000000000000000000a1';
+const ACTION_B = '64b0000000000000000000b1';
+const ACTION_AE = '64b0000000000000000000e1';
+const actionsById = {
+  [ACTION_A]: { _id: ACTION_A, type: 'custom', owner: 'collectivity', collectivity_id: 'col-a' },
+  [ACTION_B]: { _id: ACTION_B, type: 'custom', owner: 'collectivity', collectivity_id: 'col-b' },
+  [ACTION_AE]: { _id: ACTION_AE, type: 'reference', owner: 'economic_actor', economic_actor_id: 'ea-1', collectivity_id: 'col-a' },
+};
+let charter;
+let linked;
+CharterAction.findById = async (id) => (String(id) === CHARTER_ID ? charter : null);
+CharterAction.findOneAndUpdate = async (filter, update) => {
+  if (String(filter._id) !== CHARTER_ID || charter.created_action_id) return null;
+  linked = update.$set.created_action_id;
+  return { ...charter, created_action_id: linked };
+};
+Action.findById = async (id) => actionsById[String(id)] || null;
+
+const link = async (who, actionId, charterId = CHARTER_ID) => {
+  const response = await fetch(`${baseUrl}/charter_action/${charterId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(who ? { Authorization: `JWT ${jwt.sign({ _id: users[who]._id }, process.env.SECRET)}` } : {}) },
+    body: JSON.stringify({ created_action_id: actionId }),
+  });
+  return { status: response.status, body: await response.json().catch(() => null) };
+};
+
+describe('PUT /charter_action/:id', () => {
+  before(async () => {
+    const app = express();
+    app.set('env', 'test');
+    app.use(cookieParser());
+    app.use(express.json());
+    require('../src/services/passport')(app);
+    app.use('/charter_action', require('../src/controllers/charter_action'));
+    await new Promise((resolve) => {
+      server = app.listen(0, resolve);
+    });
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(() => server.close());
+
+  beforeEach(() => {
+    charter = { _id: CHARTER_ID, collectivity_id: 'col-a', name: 'Action de charte', created_action_id: null };
+    linked = undefined;
+  });
+
+  test('administrateur de la collectivité : lien vers une action de la même collectivité', async () => {
+    const res = await link('memberAB', ACTION_A);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.data.created_action_id, ACTION_A);
+    assert.equal(linked, ACTION_A);
+  });
+
+  test('admin plateforme : autorisé', async () => {
+    assert.equal((await link('admin', ACTION_A)).status, 200);
+    assert.equal(linked, ACTION_A);
+  });
+
+  test('sans connexion, membre simple, adhésion en attente ou acteur économique : refusé', async () => {
+    assert.equal((await link(null, ACTION_A)).status, 401);
+    for (const who of ['memberA', 'pendingA', 'aeRoleMemberA', 'aeOwner']) {
+      const res = await link(who, ACTION_A);
+      assert.equal(res.status, 403, who);
+      assert.deepEqual(res.body, { ok: false, code: 'Accès refusé' });
+    }
+    assert.equal(linked, undefined);
+  });
+
+  test("action d'une autre collectivité ou d'un acteur économique : refusé", async () => {
+    assert.equal((await link('memberAB', ACTION_B)).status, 400);
+    assert.equal((await link('memberAB', ACTION_AE)).status, 400);
+    assert.equal(linked, undefined);
+  });
+
+  test('action de charte déjà liée : refusé, le lien existant est conservé', async () => {
+    charter.created_action_id = ACTION_B;
+    assert.equal((await link('memberAB', ACTION_A)).status, 400);
+    assert.equal(linked, undefined);
+  });
+
+  test('identifiants invalides ou inconnus', async () => {
+    assert.equal((await link('memberAB', { $ne: null })).status, 400);
+    assert.equal((await link('memberAB', ACTION_A, 'pas-un-id')).status, 400);
+    assert.equal((await link('memberAB', ACTION_A, '64b000000000000000000099')).status, 404);
+    assert.equal((await link('memberAB', '64b000000000000000000098')).status, 404);
+    assert.equal(linked, undefined);
   });
 });
