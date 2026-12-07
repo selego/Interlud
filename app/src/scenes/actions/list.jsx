@@ -11,6 +11,7 @@ import { areActionResultsHidden, areResultsHidden } from "@/utils/results"
 import { FiInfo } from "react-icons/fi"
 import { PRIORITY_LABELS } from "@/utils/constants"
 import { formatCalendarDateFr, formatNumberFr } from "@/utils"
+import { FICHES, RESULTATS_EVALUD } from "./fiches"
 
 const getStatusLabel = (status) => {
   if (status === "completed") return "Complétée"
@@ -240,6 +241,48 @@ export default function List() {
 }
 
 
+const FicheCode = ({ action }) => (
+  <span className="inline-block min-w-[30px] text-center mr-1 px-1.5 py-1 rounded-md bg-secondary-green text-primary-green text-xs font-bold leading-none align-middle">{action.excel_worksheetname}</span>
+)
+
+const FicheSectionLabel = ({ children }) => <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{children}</p>
+
+// Description du type d'action choisi : textes des fiches actions types, indexés par excel_worksheetname
+const FicheDescription = ({ action }) => (
+  <div className="mb-6">
+    <p className="text-lg font-bold text-gray-800 leading-tight mb-2">
+      {FICHES[action.excel_worksheetname] ? <><FicheCode action={action} /> {FICHES[action.excel_worksheetname].title}</> : action.name}
+    </p>
+    {FICHES[action.excel_worksheetname] && (
+      <>
+        <p className="text-xs text-gray-500 leading-snug mb-4">Intitulé dans Evalud : {action.name}</p>
+        <div className="space-y-4">
+          <div>
+            <FicheSectionLabel>Concrètement</FicheSectionLabel>
+            <p className="text-sm text-gray-800 leading-relaxed">{FICHES[action.excel_worksheetname].concretement}</p>
+          </div>
+          <div>
+            <FicheSectionLabel>Exemples</FicheSectionLabel>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-gray-800 leading-snug">
+              {FICHES[action.excel_worksheetname].exemples.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+            <p className="text-[13px] text-gray-700 leading-relaxed">{RESULTATS_EVALUD}</p>
+          </div>
+          <div>
+            <FicheSectionLabel>Ce qu’on vous demandera</FicheSectionLabel>
+            <ul className="list-disc pl-5 space-y-1 text-sm text-gray-800 leading-snug">
+              {FICHES[action.excel_worksheetname].demande.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          </div>
+        </div>
+      </>
+    )}
+    <hr className="mt-6 border-gray-200" />
+  </div>
+)
+
 const AddActionModal = ({ isOpen, onClose, collectivity }) => {
     const navigate = useNavigate()
     const { user } = useStore()
@@ -253,6 +296,7 @@ const AddActionModal = ({ isOpen, onClose, collectivity }) => {
     const [isLoading, setIsLoading] = useState(false)
     const [loadingSeconds, setLoadingSeconds] = useState(0)
     const [createdActionId, setCreatedActionId] = useState(null)
+    const detailRef = useRef(null)
     const fetchActions = async () => {
       try {
         const { ok, data , code} = await api.post("/action/search", { type: "global" })
@@ -314,8 +358,8 @@ const AddActionModal = ({ isOpen, onClose, collectivity }) => {
     }   
 
   return (
-    <Modal isOpen={isOpen} onClose={() => { if (!createdActionId) onClose(); }} className="max-w-lg">
-      <div className="p-8">
+    <Modal isOpen={isOpen} onClose={() => { if (!createdActionId) onClose(); }} className={createdActionId ? "max-w-lg" : "max-w-6xl"}>
+      <div className="p-5 sm:p-8 max-h-[calc(100vh-2rem)] overflow-y-auto">
         {createdActionId ? (
           <div className="text-center">
             <div className="flex justify-center mb-4">
@@ -383,18 +427,47 @@ const AddActionModal = ({ isOpen, onClose, collectivity }) => {
         )}
         {!isLoading && (
           <>
-        <div className="mb-6">
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Choisissez parmi les actions disponibles <span className="text-red-500">*</span>
-          </label>
-          <Select
-            options={actions.map(action => ({ value: action._id, label: action.name}))}
-            value={selectedActionId}
-            onChange={(value) => setSelectedActionId(value)}
-            placeholder="Sélectionner une action"
-            constrained={true}
-          />
-        </div>
+        <p className="text-sm text-gray-500 mb-6 leading-snug">
+          Quel type d’action menez-vous ? Chaque type d’action correspond à une méthode de calcul : choisissez celui qui décrit le mieux votre projet. <span className="text-red-500">*</span>
+        </p>
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6 lg:h-[calc(100vh-14rem)] lg:max-h-[760px]">
+          <div className="lg:overflow-y-auto pr-1 -mr-1" role="radiogroup" aria-label="Type d’action">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1">
+              {actions.map((action) => (
+                <button
+                  key={action._id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedActionId === action._id}
+                  onClick={() => {
+                    setSelectedActionId(action._id)
+                    // Écran étroit : la fiche s'affiche sous la grille, on la fait défiler jusqu'à elle
+                    if (window.innerWidth < 1024) setTimeout(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0)
+                  }}
+                  className={`flex flex-col justify-start text-left rounded-xl border p-4 transition-colors duration-150 ${
+                    selectedActionId === action._id ? "border-primary-green bg-green-50 ring-1 ring-primary-green" : "border-gray-200 bg-white hover:border-primary-green/60 hover:bg-gray-50"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-gray-800 leading-snug">
+                    {FICHES[action.excel_worksheetname] ? <><FicheCode action={action} /> {FICHES[action.excel_worksheetname].title}</> : action.name}
+                  </p>
+                  {FICHES[action.excel_worksheetname] && (
+                    <p className="text-[13px] text-gray-600 leading-snug mt-1.5 line-clamp-3">{FICHES[action.excel_worksheetname].concretement}</p>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div ref={detailRef} className="lg:overflow-y-auto scroll-mt-4 rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
+        {!selectedActionId && (
+          <div className="h-full flex flex-col items-center justify-center text-center px-4 py-10 lg:py-0">
+            <p className="text-sm font-semibold text-gray-700 mb-1">Choisissez un type d’action</p>
+            <p className="text-sm text-gray-500 leading-snug">Sa fiche s’affichera ici, avec les informations à saisir pour créer l’action.</p>
+          </div>
+        )}
+
+        {selectedActionId && <FicheDescription action={actions.find((a) => a._id === selectedActionId)} />}
 
 
 
@@ -503,10 +576,14 @@ const AddActionModal = ({ isOpen, onClose, collectivity }) => {
           </div>
         )}
 
-        <div className="flex justify-end gap-3">
-          <button onClick={createAction} className="button-primary">
-            Créer
-          </button>
+        {selectedActionId && (
+          <div className="flex justify-end gap-3">
+            <button onClick={createAction} className="button-primary">
+              Créer
+            </button>
+          </div>
+        )}
+          </div>
         </div>
         </>
         )}
