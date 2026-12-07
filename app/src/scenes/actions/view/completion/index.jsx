@@ -72,7 +72,7 @@ export default function Completion({ action, onSave }) {
     }
   }, [stats])
 
-  if (isLoading) return <Loader />
+  if (isLoading) return <Loader className="min-h-screen" />
 
   return (
     <div className="min-h-screen p-8">
@@ -134,7 +134,7 @@ export default function Completion({ action, onSave }) {
                 <button
                   key={situation}
                   className={`px-6 py-3 text-sm font-semibold transition-all ${
-                    activeSituation === situation ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+                    activeSituation === situation ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
                   }`}
                   onClick={() => {
                     setActiveSituation(situation)
@@ -244,6 +244,11 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
   const [conditionValuesMap, setConditionValuesMap] = useState(new Map())
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  // Hauteurs de la liste des catégories et des indicateurs avant un changement d'onglet : gardées pendant le chargement
+  // pour que la page ne se replie pas sur le loader puis ne se redéplie à l'arrivée des données
+  const [reservedHeights, setReservedHeights] = useState({})
+  const sideRef = useRef(null)
+  const mainRef = useRef(null)
 
   const displayedIndicatorValues = indicatorValues.filter(
     (iv) => !HIDDEN_INDICATOR_IDS.includes(iv.indicator_excel_id) && shouldDisplayIndicatorFromMap(iv, yearMappings, conditionValuesMap)
@@ -256,6 +261,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
 
   const loadData = async () => {
     if (!action || !activeSituation) return
+    setReservedHeights({ side: sideRef.current?.offsetHeight, main: mainRef.current?.offsetHeight })
     setIsLoading(true)
     try {
       const params = { action_id: action._id, situation: activeSituation, limit: 10000 }
@@ -366,7 +372,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
-      <div className="w-full lg:w-72 shrink-0">
+      <div ref={sideRef} className="w-full lg:w-72 shrink-0" style={isLoading ? { minHeight: reservedHeights.side } : undefined}>
         <div className="card-shadow p-4 sticky top-8 self-start">
           <div className="overflow-y-auto max-h-[calc(100vh-300px)]">
             {isLoading ? (
@@ -382,7 +388,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
         </div>
       </div>
 
-      <div className="flex-1">
+      <div ref={mainRef} className="flex-1" style={isLoading ? { minHeight: reservedHeights.main } : undefined}>
         <SituationTab
           displayedIndicatorValues={displayedIndicatorValues}
           selectedCategory={selectedCategory}

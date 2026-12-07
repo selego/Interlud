@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "react-router-dom"
 import api from "@/services/api"
 import toast from "react-hot-toast"
@@ -208,7 +208,7 @@ export default function Index() {
                     <button
                       key={situation}
                       className={`px-6 py-3 text-sm font-semibold transition-all ${
-                        activeSituation === situation ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+                        activeSituation === situation ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
                       }`}
                       onClick={() => {
                         setActiveSituation(situation)
@@ -286,6 +286,11 @@ function IndicatorView({ activeConfigAction, activeSituation, activeYear, onStat
   const [conditionValuesMap, setConditionValuesMap] = useState(new Map())
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  // Hauteurs de la liste des catégories et des indicateurs avant un changement d'onglet : gardées pendant le chargement
+  // pour que la page ne se replie pas sur le loader puis ne se redéplie à l'arrivée des données
+  const [reservedHeights, setReservedHeights] = useState({})
+  const sideRef = useRef(null)
+  const mainRef = useRef(null)
 
   const displayedIndicatorValues = indicatorValues.filter(
     (iv) => !HIDDEN_INDICATOR_IDS.includes(iv.indicator_excel_id) && shouldDisplayIndicatorFromMap(iv, yearMappings, conditionValuesMap)
@@ -298,6 +303,7 @@ function IndicatorView({ activeConfigAction, activeSituation, activeYear, onStat
 
   const loadData = async () => {
     if (!activeConfigAction || !activeSituation) return
+    setReservedHeights({ side: sideRef.current?.offsetHeight, main: mainRef.current?.offsetHeight })
     setIsLoading(true)
     try {
       const params = { action_id: activeConfigAction._id, situation: activeSituation, limit: 10000 }
@@ -391,7 +397,7 @@ function IndicatorView({ activeConfigAction, activeSituation, activeYear, onStat
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
-      <div className="w-full lg:w-72 shrink-0">
+      <div ref={sideRef} className="w-full lg:w-72 shrink-0" style={isLoading ? { minHeight: reservedHeights.side } : undefined}>
         <div className="card-shadow p-4 sticky top-8 self-start">
           <div className="flex items-baseline justify-between mb-3.5">
             <h3 className="text-[15px] font-bold text-[#0A3641]">Catégories</h3>
@@ -411,7 +417,7 @@ function IndicatorView({ activeConfigAction, activeSituation, activeYear, onStat
         </div>
       </div>
 
-      <div className="flex-1">
+      <div ref={mainRef} className="flex-1" style={isLoading ? { minHeight: reservedHeights.main } : undefined}>
         <SituationTab
           displayedIndicatorValues={displayedIndicatorValues}
           selectedCategory={selectedCategory}
