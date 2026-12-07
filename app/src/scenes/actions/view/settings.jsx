@@ -98,7 +98,7 @@ export default function Settings({ action: initialAction, onSave }) {
 
         {/* <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "indicators" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
+            activeTab === "indicators" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
           }`}
           onClick={() => setActiveTab("indicators")}
         >

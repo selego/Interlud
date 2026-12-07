@@ -5,7 +5,7 @@ import React from "react"
 const Loader = ({ size, className = "" }) => {
   if (size === "small") {
     return (
-      <div className="flex items-center justify-center space-x-2">
+      <div className={`flex items-center justify-center space-x-2 ${className}`}>
         <div className="border-l-primary animate-spin text-primary inline-block h-4 w-4 border-2 rounded-full" role="status"></div>
       </div>
     )
