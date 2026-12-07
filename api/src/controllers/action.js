@@ -9,6 +9,7 @@ const { capture } = require('../services/sentry');
 const Log = require('../models/log');
 const Indicator = require('../models/indicator');
 const Collectivity = require('../models/collectivity');
+const CharterAction = require('../models/charter_action');
 const EconomicActor = require('../models/economic_actor');
 const { updateExcelCellByIndicatorId, updateExcelCellsBatch, duplicateExcelFile, clearWorksheetValues, graphFetch, sharePointSiteName, calculateWorkbook, readExcelDefaultValues, createFolder, createWorkbookSession, closeWorkbookSession, aggregationTemplateFileId } = require('../services/microsoftGraph');
 const { computeActionCompletion } = require('../utils/completion');
@@ -855,6 +856,8 @@ router.delete('/:id', passport.authenticate(['admin', 'user'], { session: false,
     }
 
     await Action.deleteOne({ _id: req.params.id });
+    // Action de charte liée : de nouveau à créer
+    await CharterAction.updateMany({ created_action_id: req.params.id }, { $set: { created_action_id: null } });
 
     return res.status(200).send({ ok: true });
   } catch (error) {

@@ -72,11 +72,41 @@ export default function List() {
 
   const isAdmin = user.role === "admin" || user.collectivities.some((c) => c.id === collectivity._id && c.role === "admin")
 
-  // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé
-  if (actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max && !filters.pilote && !filters.budget_min && !filters.budget_max)
-    return (
-      <div className="p-8">
-        <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>
+  // Liste vide (sans filtre) : état « Créez votre première action », seulement une fois le chargement terminé.
+  // Le bloc de la charte garde la même place dans les deux états (pas de nouveau chargement au passage de l'un à l'autre).
+  const isEmpty = actions?.length === 0 && !resultFilters.current.pilote && !resultFilters.current.budget_min && !resultFilters.current.budget_max && !filters.pilote && !filters.budget_min && !filters.budget_max
+
+  return (
+    <div className="p-8">
+      {isEmpty && <h1 className="text-3xl font-bold mb-8">Liste des Actions</h1>}
+      {!isEmpty && (
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-bold">Liste des Actions</h1>
+          <div className="flex gap-3">
+            {/* La comparaison affiche des résultats : masquée pour les acteurs économiques */}
+            {!areResultsHidden(user, collectivity) && (
+              <button
+                onClick={() => navigate("/actions/compare")}
+                className="px-4 py-2 rounded-lg border-2 border-primary-green text-primary-green text-sm font-semibold hover:bg-green-50 transition-colors"
+              >
+                Comparer
+              </button>
+            )}
+            { (isAdmin || user.role === 'economic_actor') && (
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="button-primary"
+              >
+                Ajouter
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <CharterActions collectivity={collectivity} user={user} />
+
+      {isEmpty && (
         <div className="flex flex-col items-center justify-center text-center bg-gradient-to-b from-green-50 to-white border border-gray-100 rounded-2xl py-20 px-6 card-shadow">
           <div className="w-20 h-20 bg-primary-green rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-green-200">
             <svg className="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -93,38 +123,10 @@ export default function List() {
             </button>
           )}
         </div>
-        <CharterActions collectivity={collectivity} isAdmin={isAdmin} />
-        <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
-      </div>
-    )
+      )}
 
-  return (
-    <div className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Liste des Actions</h1>
-        <div className="flex gap-3">
-          {/* La comparaison affiche des résultats : masquée pour les acteurs économiques */}
-          {!areResultsHidden(user, collectivity) && (
-            <button
-              onClick={() => navigate("/actions/compare")}
-              className="px-4 py-2 rounded-lg border-2 border-primary-green text-primary-green text-sm font-semibold hover:bg-green-50 transition-colors"
-            >
-              Comparer
-            </button>
-          )}
-          { (isAdmin || user.role === 'economic_actor') && (
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="button-primary"
-            >
-              Ajouter
-            </button>
-          )}
-        </div>
-      </div>
-
-      <CharterActions collectivity={collectivity} isAdmin={isAdmin} />
-
+      {!isEmpty && (
+        <>
       <div className="flex flex-wrap gap-3 mb-6">
         <div className="w-48">
           <Select
@@ -238,6 +240,8 @@ export default function List() {
           ])}
         </tbody>
       </table>
+        </>
+      )}
       <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
     </div>
   )
@@ -247,24 +251,38 @@ export default function List() {
 // Actions de la charte de logistique urbaine de la collectivité (importées du fichier des chartes), regroupées par
 // catégorie de charte : lien vers l'action déjà créée, sinon création via la fenêtre « Ajouter » (nom pré-rempli).
 // Aucune action de charte : bloc masqué.
-const CharterActions = ({ collectivity, isAdmin }) => {
+// Mêmes droits que l'API : lecture pour l'admin plateforme ou un membre approuvé (hors acteur économique),
+// création et lien pour l'admin plateforme ou un administrateur approuvé de la collectivité.
+const canReadCharter = (user, collectivity) =>
+  user.role === "admin" || (user.role !== "economic_actor" && user.collectivities.some((c) => c.id === collectivity._id && c.status === "approved" && c.role !== "economic_actor"))
+const canCreateCharterAction = (user, collectivity) =>
+  user.role === "admin" || (user.role !== "economic_actor" && user.collectivities.some((c) => c.id === collectivity._id && c.status === "approved" && c.role === "admin"))
+
+const CharterActions = ({ collectivity, user }) => {
   const navigate = useNavigate()
   const [charterActions, setCharterActions] = useState([])
   const [selected, setSelected] = useState(null)
 
-  const fetchCharterActions = async () => {
+  // isCurrent : faux si la collectivité a changé avant la réponse (réponse ignorée)
+  const fetchCharterActions = async (isCurrent) => {
     try {
       const { ok, data, code } = await api.post("/charter_action/search", { collectivity_id: collectivity._id, limit: 500 })
+      if (!isCurrent()) return
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setCharterActions(data)
     } catch (error) {
-      toast.error(error.code || "Une erreur est survenue")
+      if (isCurrent()) toast.error(error.code || "Une erreur est survenue")
     }
   }
 
   useEffect(() => {
+    let cancelled = false
     setCharterActions([])
-    fetchCharterActions()
+    setSelected(null)
+    if (canReadCharter(user, collectivity)) fetchCharterActions(() => !cancelled)
+    return () => {
+      cancelled = true
+    }
   }, [collectivity._id])
 
   if (!charterActions.length) return null
@@ -303,7 +321,7 @@ const CharterActions = ({ collectivity, isAdmin }) => {
                       Voir l'action
                     </button>
                   )}
-                  {!charterAction.created_action_id && isAdmin && (
+                  {!charterAction.created_action_id && canCreateCharterAction(user, collectivity) && (
                     <button
                       type="button"
                       onClick={() => setSelected(charterAction)}
@@ -431,11 +449,12 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
         const { ok, data , code} = await api.post("/action/", payload)
         if (ACTION_NAME_ERRORS.includes(code)) return setNameError(toNameError(code))
         if (!ok) return toast.error(code || "Une erreur est survenue")
+        // Action créée depuis une action de charte : lien enregistré avant l'écran de succès (l'action reste créée si le lien échoue)
+        if (charterAction) {
+          const link = await api.put(`/charter_action/${charterAction._id}`, { created_action_id: data._id }).catch(() => ({ ok: false }))
+          if (!link.ok) toast.error("L'action a été créée, mais n'a pas pu être rattachée à l'action de votre charte")
+        }
         setCreatedActionId(data._id)
-        // Action créée depuis une action de charte : on enregistre le lien (l'action reste créée si le lien échoue)
-        if (!charterAction) return
-        const link = await api.put(`/charter_action/${charterAction._id}`, { ...charterAction, created_action_id: data._id }).catch(() => ({ ok: false }))
-        if (!link.ok) toast.error("L'action a été créée, mais n'a pas pu être rattachée à l'action de votre charte")
       } catch (error) {
         toast.error(error.code || "Une erreur est survenue")
       } finally {

@@ -2,9 +2,9 @@ const mongoose = require('mongoose');
 
 const MODELNAME = 'charter_action';
 
-// Action de la charte d'une collectivité, importée d'Asana et proposée « à finaliser » : la collectivité saisit ensuite
-// l'année initiale et l'année prévisionnelle pour créer l'action (created_action_id). Sans fiche de calcul (catégorie
-// de charte sans fiche du catalogue), l'action est non quantifiable et ne peut pas être créée.
+// Action de la charte d'une collectivité, importée d'Asana : la collectivité la crée dans Evalud depuis « Mes Actions »
+// en choisissant le type d'action (created_action_id renseigné à la création). Une catégorie de charte sans fiche du
+// catalogue donne une action dite non quantifiable (global_action_id et excel_worksheetname à null).
 const Schema = new mongoose.Schema(
   {
     collectivity_id: { type: String, trim: true, required: true },

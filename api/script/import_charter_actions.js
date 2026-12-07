@@ -56,7 +56,7 @@ const normalizeText = (value) =>
     .toLowerCase();
 
 // Sans accents, pour les libellés de statut saisis à la main
-const normalizeLabel = (value) => normalizeText(value).normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normalizeLabel = (value) => normalizeText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const NORMALIZED_WORKSHEETS = Object.fromEntries(Object.entries(CATEGORY_WORKSHEETS).map(([category, sheet]) => [normalizeText(category), sheet]));
 const NORMALIZED_OVERRIDES = Object.fromEntries(Object.entries(TERRITORY_OVERRIDES).map(([asana, evalud]) => [normalizeText(asana), evalud]));
@@ -101,7 +101,15 @@ const isLocalMongoUri = (uri) => {
   }
 };
 
-const mongoHosts = (uri) => (String(uri || '').match(/^mongodb(?:\+srv)?:\/\/(?:[^@/]*@)?([^/?]+)/) || [])[1] || '(URI illisible)';
+// Hôtes de l'URI lus par le pilote, sans identifiants (affichés en console et écrits dans rapport.json)
+const mongoHosts = (uri) => {
+  try {
+    const { hosts, srvHost } = new mongoose.mongo.MongoClient(String(uri || '')).options;
+    return srvHost || hosts.map(String).join(',');
+  } catch (error) {
+    return '(URI illisible)';
+  }
+};
 
 // Upsert par identifiant Asana : ne touche jamais created_action_id d'une ligne déjà importée
 const buildUpsert = (doc) => {
@@ -350,7 +358,7 @@ async function main() {
     );
     fs.writeFileSync(
       path.join(args.out, 'territoires.csv'),
-      '﻿' +
+      '\ufeff' +
         [
           csvLine(['Territoire Asana', 'Collectivité Evalud', 'Source', 'Lignes', 'Importées', 'Quantifiables', 'Non quantifiables', 'Par fiche', 'Raison']),
           ...territoryList.map((t) =>
@@ -373,7 +381,7 @@ async function main() {
     );
     fs.writeFileSync(
       path.join(args.out, 'lignes_ecartees.csv'),
-      '﻿' + [csvLine(['Ligne', 'Task ID Asana', 'Territoire Asana', 'Raison']), ...rejected.map((r) => csvLine([r.row, r.asana_task_id, r.territory_asana, r.reason]))].join('\n'),
+      '\ufeff' + [csvLine(['Ligne', 'Task ID Asana', 'Territoire Asana', 'Raison']), ...rejected.map((r) => csvLine([r.row, r.asana_task_id, r.territory_asana, r.reason]))].join('\n'),
     );
     console.log(`\nRapport écrit dans ${args.out}`);
   }
@@ -408,4 +416,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { normalizeText, worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, buildUpsert, resolveTerritory, CATEGORY_WORKSHEETS };
+module.exports = { normalizeText, worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, mongoHosts, buildUpsert, resolveTerritory, CATEGORY_WORKSHEETS };

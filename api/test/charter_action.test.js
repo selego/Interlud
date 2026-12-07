@@ -15,7 +15,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../src/models/user');
 const CharterAction = require('../src/models/charter_action');
 const Action = require('../src/models/action');
-const { worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, buildUpsert, resolveTerritory, normalizeText } = require('../script/import_charter_actions');
+const { worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, mongoHosts, buildUpsert, resolveTerritory, normalizeText } = require('../script/import_charter_actions');
 
 describe("Script d'import : règles de conversion", () => {
   test('catégorie de charte → fiche, apostrophes typographiques et espaces finales tolérées', () => {
@@ -92,6 +92,13 @@ describe("Script d'import : règles de conversion", () => {
     assert.equal(isLocalMongoUri('mongodb://localhost:27017/evalud?%70roxyHost=proxy.example.net'), false);
     assert.equal(isLocalMongoUri('mongodb://[::1]:27017/evalud'), true);
     assert.equal(isLocalMongoUri('pas une uri'), false);
+  });
+
+  test('hôtes affichés sans identifiants', () => {
+    assert.equal(mongoHosts('mongodb+srv://user:p%40ss@cluster.example.net/evalud'), 'cluster.example.net');
+    assert.equal(mongoHosts('mongodb://user:p%40ss%2Fx@db1.example.net:27017,db2.example.net:27017/evalud'), 'db1.example.net:27017,db2.example.net:27017');
+    assert.equal(mongoHosts('mongodb://127.0.0.1:27017/evalud'), '127.0.0.1:27017');
+    assert.equal(mongoHosts('pas une uri'), '(URI illisible)');
   });
 
   test("upsert par identifiant Asana, sans toucher l'action créée", () => {
@@ -274,9 +281,9 @@ describe('PUT /charter_action/:id', () => {
     assert.equal(linked, undefined);
   });
 
-  test("action d'une autre collectivité ou d'un acteur économique : refusé", async () => {
-    assert.equal((await link('memberAB', ACTION_B)).status, 400);
-    assert.equal((await link('memberAB', ACTION_AE)).status, 400);
+  test("action d'une autre collectivité ou d'un acteur économique : même réponse qu'une action inconnue", async () => {
+    assert.equal((await link('memberAB', ACTION_B)).status, 404);
+    assert.equal((await link('memberAB', ACTION_AE)).status, 404);
     assert.equal(linked, undefined);
   });
 

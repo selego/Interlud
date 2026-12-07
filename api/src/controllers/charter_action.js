@@ -25,7 +25,7 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
     if (req.body.collectivity_id) query.collectivity_id = req.body.collectivity_id;
 
     const limit = Math.min(Math.max(Math.floor(Number(req.body.limit)) || 50, 1), 500);
-    const skip = Math.max(Math.floor(Number(req.body.offset)) || 0, 0);
+    const skip = Number.isSafeInteger(req.body.offset) ? Math.min(Math.max(req.body.offset, 0), 100000) : 0;
     const total = await CharterAction.countDocuments(query);
     const data = await CharterAction.aggregate([
       { $match: query },
@@ -54,9 +54,9 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
     if (req.user.role === 'economic_actor' || !canCreateAction(req.user, charterAction.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     if (charterAction.created_action_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
+    // Action introuvable ou hors de la collectivité : même réponse, sans indiquer laquelle
     const action = await Action.findById(req.body.created_action_id);
-    if (!action) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
-    if (action.owner !== 'collectivity' || action.type === 'global' || action.type === 'config' || String(action.collectivity_id) !== charterAction.collectivity_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (!action || action.owner !== 'collectivity' || action.type === 'global' || action.type === 'config' || String(action.collectivity_id) !== charterAction.collectivity_id) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
 
     // Écriture conditionnelle : deux liens simultanés ne s'écrasent pas
     const data = await CharterAction.findOneAndUpdate({ _id: charterAction._id, created_action_id: null }, { $set: { created_action_id: action._id.toString() } }, { new: true });
