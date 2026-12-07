@@ -49,7 +49,7 @@ export default function View() {
       <div className="flex border-b border-gray-200 mb-6">
         <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "info" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+            activeTab === "info" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
           }`}
           onClick={() => setActiveTab("info")}
         >
@@ -59,7 +59,7 @@ export default function View() {
 
         <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "rights" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+            activeTab === "rights" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
           }`}
           onClick={() => setActiveTab("rights")}
         >
@@ -69,7 +69,7 @@ export default function View() {
 
         <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
           }`}
           onClick={() => setActiveTab("history")}
         >

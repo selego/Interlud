@@ -407,7 +407,7 @@ export default function Header() {
                         {item.menuLinks ? (
                           <>
                             <button
-                              className={`fr-nav__btn p-4 ${isActive ? "border-b-2 !border-primary-green !text-primary-green" : ""}`}
+                              className={`fr-nav__btn p-4 border-b-2 ${isActive ? "!border-primary-green !text-primary-green" : "border-transparent"}`}
                               aria-expanded={openDropdown === index}
                               aria-controls={`menu-${index}`}
                               onClick={() => setOpenDropdown(openDropdown === index ? null : index)}
