@@ -857,7 +857,7 @@ router.delete('/:id', passport.authenticate(['admin', 'user'], { session: false,
 
     await Action.deleteOne({ _id: req.params.id });
     // Action de charte liée : de nouveau à créer
-    await CharterAction.updateMany({ created_action_id: req.params.id }, { $set: { created_action_id: null } });
+    await CharterAction.updateMany({ created_action_id: action._id.toString() }, { $set: { created_action_id: null } });
 
     return res.status(200).send({ ok: true });
   } catch (error) {

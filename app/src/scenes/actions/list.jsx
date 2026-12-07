@@ -254,9 +254,9 @@ export default function List() {
 // Mêmes droits que l'API : lecture pour l'admin plateforme ou un membre approuvé (hors acteur économique),
 // création et lien pour l'admin plateforme ou un administrateur approuvé de la collectivité.
 const canReadCharter = (user, collectivity) =>
-  user.role === "admin" || (user.role !== "economic_actor" && user.collectivities.some((c) => c.id === collectivity._id && c.status === "approved" && c.role !== "economic_actor"))
+  user.role === "admin" || (user.role !== "economic_actor" && (user.collectivities || []).some((c) => c.id === collectivity._id && c.status === "approved" && c.role !== "economic_actor"))
 const canCreateCharterAction = (user, collectivity) =>
-  user.role === "admin" || (user.role !== "economic_actor" && user.collectivities.some((c) => c.id === collectivity._id && c.status === "approved" && c.role === "admin"))
+  user.role === "admin" || (user.role !== "economic_actor" && (user.collectivities || []).some((c) => c.id === collectivity._id && c.status === "approved" && c.role === "admin"))
 
 const CharterActions = ({ collectivity, user }) => {
   const navigate = useNavigate()
@@ -275,15 +275,17 @@ const CharterActions = ({ collectivity, user }) => {
     }
   }
 
+  const canRead = canReadCharter(user, collectivity)
+
   useEffect(() => {
     let cancelled = false
     setCharterActions([])
     setSelected(null)
-    if (canReadCharter(user, collectivity)) fetchCharterActions(() => !cancelled)
+    if (canRead) fetchCharterActions(() => !cancelled)
     return () => {
       cancelled = true
     }
-  }, [collectivity._id])
+  }, [collectivity._id, canRead])
 
   if (!charterActions.length) return null
 
