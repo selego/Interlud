@@ -818,7 +818,7 @@ export default function Dashboard({ action }) {
 
       {!resultsHidden && syncPending && <SyncRecalcLoader />}
 
-      {!resultsHidden && loading && !syncPending && <Loader />}
+      {!resultsHidden && loading && !syncPending && <Loader className="min-h-screen" />}
 
       {!resultsHidden && !loading && !syncPending && loadError && <GraphsInDevelopment action={action} />}
 

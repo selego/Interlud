@@ -179,7 +179,7 @@ export default function Home() {
         <p className="text-gray-600">Aucune collectivité disponible.</p>
       </div>
     )
-  if (!collectivity || !ready) return <Loader />
+  if (!collectivity || !ready) return <Loader className="min-h-screen" />
 
   const onboardingSteps = [
     { label: "Créer votre première action", done: allActions.length > 0, link: "/actions" },
