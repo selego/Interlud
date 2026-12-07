@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import api from "@/services/api"
 import toast from "react-hot-toast"
@@ -246,7 +246,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
   const [isLoading, setIsLoading] = useState(false)
   // Onglet dont les données sont affichées : dès le premier rendu d'un nouvel onglet, on est en chargement
   const [loadedKey, setLoadedKey] = useState(null)
-  const isViewLoading = isLoading || (!!activeSituation && loadedKey !== `${action._id}_${activeSituation}_${activeYear}`)
+  const isViewLoading = isLoading || (!!action && !!activeSituation && loadedKey !== `${action._id}_${activeSituation}_${activeYear}`)
   // Seul le dernier chargement lancé écrit (clics rapides d'un onglet à l'autre)
   const requestRef = useRef(0)
   // Dernières hauteurs de la carte des catégories et des indicateurs hors chargement : gardées pendant un changement d'onglet
@@ -262,6 +262,16 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
     })
   }
   useEffect(() => () => resizeObserverRef.current?.disconnect(), [])
+  // Refs stables : on n'observe que le nœud monté de chaque emplacement ; démonté, sa hauteur est oubliée
+  const reservedNodesRef = useRef({})
+  const setReservedNode = (slot, el) => {
+    if (reservedNodesRef.current[slot]) resizeObserverRef.current?.unobserve(reservedNodesRef.current[slot])
+    reservedNodesRef.current[slot] = el
+    if (el) resizeObserverRef.current?.observe(el)
+    else delete heightsRef.current[slot]
+  }
+  const sideReservedRef = useCallback((el) => setReservedNode("side", el), [])
+  const mainReservedRef = useCallback((el) => setReservedNode("main", el), [])
 
   const displayedIndicatorValues = indicatorValues.filter(
     (iv) => !HIDDEN_INDICATOR_IDS.includes(iv.indicator_excel_id) && shouldDisplayIndicatorFromMap(iv, yearMappings, conditionValuesMap)
@@ -393,7 +403,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
     <div className="flex flex-col lg:flex-row gap-6">
       <div className="w-full lg:w-72 shrink-0">
         <div
-          ref={(el) => el && resizeObserverRef.current?.observe(el)}
+          ref={sideReservedRef}
           data-reserve="side"
           className="card-shadow p-4 sticky top-8 self-start"
           style={isViewLoading ? { minHeight: heightsRef.current.side } : undefined}
@@ -413,7 +423,7 @@ function IndicatorView({ action, activeSituation, activeYear, onStatsRefresh, ye
       </div>
 
       <div
-        ref={(el) => el && resizeObserverRef.current?.observe(el)}
+        ref={mainReservedRef}
         data-reserve="main"
         className="flex-1"
         style={isViewLoading ? { minHeight: heightsRef.current.main } : undefined}
