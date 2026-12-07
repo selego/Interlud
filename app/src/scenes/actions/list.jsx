@@ -93,6 +93,7 @@ export default function List() {
             </button>
           )}
         </div>
+        <CharterActions collectivity={collectivity} isAdmin={isAdmin} />
         <AddActionModal key="add-action-modal" isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} collectivity={collectivity} />
       </div>
     )
@@ -121,6 +122,8 @@ export default function List() {
           )}
         </div>
       </div>
+
+      <CharterActions collectivity={collectivity} isAdmin={isAdmin} />
 
       <div className="flex flex-wrap gap-3 mb-6">
         <div className="w-48">
@@ -241,6 +244,85 @@ export default function List() {
 }
 
 
+// Actions de la charte de logistique urbaine de la collectivité (importées du fichier des chartes), regroupées par
+// catégorie de charte : lien vers l'action déjà créée, sinon création via la fenêtre « Ajouter » (nom pré-rempli).
+// Aucune action de charte : bloc masqué.
+const CharterActions = ({ collectivity, isAdmin }) => {
+  const navigate = useNavigate()
+  const [charterActions, setCharterActions] = useState([])
+  const [selected, setSelected] = useState(null)
+
+  const fetchCharterActions = async () => {
+    try {
+      const { ok, data, code } = await api.post("/charter_action/search", { collectivity_id: collectivity._id, limit: 500 })
+      if (!ok) return toast.error(code || "Une erreur est survenue")
+      setCharterActions(data)
+    } catch (error) {
+      toast.error(error.code || "Une erreur est survenue")
+    }
+  }
+
+  useEffect(() => {
+    setCharterActions([])
+    fetchCharterActions()
+  }, [collectivity._id])
+
+  if (!charterActions.length) return null
+
+  return (
+    <section className="card-shadow !p-6 my-8" aria-labelledby="charter-actions-title">
+      <h2 id="charter-actions-title" className="text-xl font-bold text-gray-800 mb-2">Actions de votre charte</h2>
+      <p className="text-sm text-gray-500 mb-5 leading-snug">Actions de la charte de logistique urbaine de votre territoire. Créez-les dans Evalud pour les évaluer.</p>
+      <table className="w-full">
+        <thead className="bg-gray-100">
+          <tr>
+            <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Action de votre charte</th>
+            <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 w-32">Statut</th>
+            <th className="px-4 py-3 w-48"><span className="sr-only">Action Evalud</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(
+            charterActions.reduce((groups, charterAction) => {
+              const category = charterAction.charter_category || "Sans catégorie"
+              if (!groups[category]) groups[category] = []
+              groups[category].push(charterAction)
+              return groups
+            }, {})
+          ).flatMap(([category, items]) => [
+            <tr key={category} className="bg-gray-50 border-t border-gray-200">
+              <td colSpan={3} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{category}</td>
+            </tr>,
+            ...items.map((charterAction) => (
+              <tr key={charterAction._id} className="border-t border-gray-100">
+                <td className="px-4 py-3 text-sm text-gray-800 leading-snug">{charterAction.name}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{charterAction.status ? getStatusLabel(charterAction.status) : "-"}</td>
+                <td className="px-4 py-3 text-right">
+                  {charterAction.created_action_id && (
+                    <button type="button" onClick={() => navigate(`/actions/${charterAction.created_action_id}/dashboard`)} className="text-sm font-semibold text-primary-green underline hover:no-underline">
+                      Voir l'action
+                    </button>
+                  )}
+                  {!charterAction.created_action_id && isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setSelected(charterAction)}
+                      className="px-4 py-2 rounded-lg border-2 border-primary-green text-primary-green text-sm font-semibold hover:bg-green-50 transition-colors"
+                    >
+                      Créer l'action
+                    </button>
+                  )}
+                </td>
+              </tr>
+            )),
+          ])}
+        </tbody>
+      </table>
+      {selected && <AddActionModal key={selected._id} isOpen={true} onClose={() => setSelected(null)} collectivity={collectivity} charterAction={selected} />}
+    </section>
+  )
+}
+
 const FicheCode = ({ action }) => (
   <span className="inline-block min-w-[30px] text-center mr-1 px-1.5 py-1 rounded-md bg-secondary-green text-primary-green text-xs font-bold leading-none align-middle">{action.excel_worksheetname}</span>
 )
@@ -283,11 +365,11 @@ const FicheDescription = ({ action }) => (
   </div>
 )
 
-const AddActionModal = ({ isOpen, onClose, collectivity }) => {
+const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
     const navigate = useNavigate()
     const { user } = useStore()
     const [selectedActionId, setSelectedActionId] = useState("")
-    const [customName, setCustomName] = useState("")
+    const [customName, setCustomName] = useState(charterAction?.name || "")
     const [nameError, setNameError] = useState("")
     const [actions, setActions] = useState([])
     const [startedBeforeInterlud, setStartedBeforeInterlud] = useState(null)
@@ -350,6 +432,10 @@ const AddActionModal = ({ isOpen, onClose, collectivity }) => {
         if (ACTION_NAME_ERRORS.includes(code)) return setNameError(toNameError(code))
         if (!ok) return toast.error(code || "Une erreur est survenue")
         setCreatedActionId(data._id)
+        // Action créée depuis une action de charte : on enregistre le lien (l'action reste créée si le lien échoue)
+        if (!charterAction) return
+        const link = await api.put(`/charter_action/${charterAction._id}`, { ...charterAction, created_action_id: data._id }).catch(() => ({ ok: false }))
+        if (!link.ok) toast.error("L'action a été créée, mais n'a pas pu être rattachée à l'action de votre charte")
       } catch (error) {
         toast.error(error.code || "Une erreur est survenue")
       } finally {
