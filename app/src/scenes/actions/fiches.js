@@ -63,7 +63,7 @@ export const FICHES = {
   },
   C2: {
     title: "Encourager et accompagner le transport multimodal de marchandises",
-    concretement: "Développer le fret fluvial et ferroviaire là où il est pertinent, en s’appuyant sur les quais et les infrastructures ferroviaires existants, et le combiner avec la route pour les « derniers mètres » (vélo cargo, utilitaire à faibles émissions). La collectivité peut initier la démarche, l’accompagner ou contribuer à un projet porté par d’autres acteurs.",
+    concretement: "Développer le fret fluvial là où il est pertinent, en s’appuyant sur les quais existants, et le combiner avec la route pour les « derniers mètres » (vélo cargo, utilitaire à faibles émissions). La collectivité peut initier la démarche, l’accompagner ou contribuer à un projet porté par d’autres acteurs.",
     exemples: [
       "Une livraison de colis par bateau, poursuivie en vélo cargo pour les derniers mètres",
       "L’approvisionnement de magasins en bord de fleuve par barge",
