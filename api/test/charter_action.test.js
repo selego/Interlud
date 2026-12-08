@@ -175,16 +175,16 @@ describe('POST /charter_action/search', () => {
 
   test('admin plateforme : toutes les collectivités, ou celle demandée', async () => {
     assert.equal((await search('admin')).status, 200);
-    assert.deepEqual(matched, {});
+    assert.deepEqual(matched, { is_quantifiable: true });
     assert.equal((await search('admin', { collectivity_id: 'col-z' })).status, 200);
-    assert.deepEqual(matched, { collectivity_id: 'col-z' });
+    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: 'col-z' });
   });
 
   test('membre approuvé : limité à ses collectivités', async () => {
     assert.equal((await search('memberAB')).status, 200);
-    assert.deepEqual(matched, { collectivity_id: { $in: ['col-a', 'col-b'] } });
+    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: { $in: ['col-a', 'col-b'] } });
     assert.equal((await search('memberA', { collectivity_id: 'col-a' })).status, 200);
-    assert.deepEqual(matched, { collectivity_id: 'col-a' });
+    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: 'col-a' });
   });
 
   test("collectivité dont l'utilisateur n'est pas membre approuvé : refusé", async () => {
@@ -199,7 +199,7 @@ describe('POST /charter_action/search', () => {
   test('sans adhésion approuvée ou compte acteur économique : liste vide', async () => {
     for (const who of ['pendingA', 'aeRoleMemberA', 'aeOwner']) {
       assert.equal((await search(who)).status, 200);
-      assert.deepEqual(matched, { collectivity_id: { $in: [] } }, who);
+      assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: { $in: [] } }, who);
     }
   });
 

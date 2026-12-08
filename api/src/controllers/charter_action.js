@@ -16,7 +16,8 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
   try {
     if (req.body.collectivity_id !== undefined && typeof req.body.collectivity_id !== 'string') return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
-    const query = {};
+    // Les actions de charte sans fiche (non quantifiables) sont écartées : décision d'Alexis du 01/12, confirmée le 08/12
+    const query = { is_quantifiable: true };
     if (req.user.role !== 'admin') {
       const memberOf = req.user.role === 'economic_actor' ? [] : (req.user.collectivities || []).filter((c) => c.status === 'approved' && c.role !== 'economic_actor').map((c) => c.id);
       if (req.body.collectivity_id && !memberOf.includes(req.body.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
