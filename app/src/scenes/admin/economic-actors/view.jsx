@@ -4,6 +4,7 @@ import { FiUser, FiHome, FiUsers, FiArrowLeft, FiX } from "react-icons/fi"
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import Modal from "@/components/modal"
+import Loader from "@/components/loader"
 
 export default function View() {
   const { id } = useParams()
@@ -34,13 +35,7 @@ export default function View() {
     fetchEconomicActor()
   }, [id])
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-green"></div>
-      </div>
-    )
-  }
+  if (loading) return <Loader />
 
   if (!economicActor) return null
 
@@ -424,9 +419,7 @@ function UsersTab({ economicActor }) {
   if (loading) {
     return (
       <div className="card-shadow">
-        <div className="flex items-center justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-green"></div>
-        </div>
+        <Loader />
       </div>
     )
   }
