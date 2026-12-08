@@ -629,7 +629,6 @@ export default function Dashboard({ action }) {
   const navigate = useNavigate()
 
   const [processedData, setProcessedData] = useState({ score: 0, indicators: {}, emissions: { indicators: {} } })
-  const [loading, setLoading] = useState(false)
   const [syncPending, setSyncPending] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [activePill, setActivePill] = useState("GES")
@@ -642,13 +641,20 @@ export default function Dashboard({ action }) {
   // Les acteurs économiques ne voient les résultats (graphiques, émissions, gains) que de leurs propres actions
   // Évalué sur la collectivité de l'action (déjà chargée), pas sur celle du store
   const resultsHidden = areActionResultsHidden(user, action, action.collectivity_id)
+  // Collectivité de l'action en priorité : celle du store peut être une autre (lien direct)
+  // Les graphes exigent 100 % partout (cf. isEmpty) : inutile d'appeler l'agrégation tant que l'onboarding sera affiché
+  const canLoad =
+    !resultsHidden &&
+    !!(action.collectivity_id || collectivity) &&
+    !!action?.excel_worksheetname &&
+    !(action.completion_init !== 100 || action.completion_ref !== 100 || action.completion_prev !== 100 || (action.excel_files_expost?.length > 0 && action.completion_expost !== 100))
+  // En chargement dès le premier rendu si load() appellera l'agrégation : évite d'afficher brièvement l'état vide
+  const [loading, setLoading] = useState(canLoad)
 
   const load = async () => {
-    // Collectivité de l'action en priorité : celle du store peut être une autre (lien direct)
-    if (resultsHidden || !(action.collectivity_id || collectivity) || !action?.excel_worksheetname) return
-    // Les graphes exigent 100 % partout (cf. isEmpty) : inutile d'appeler l'agrégation tant que l'onboarding sera affiché
-    if (action.completion_init !== 100 || action.completion_ref !== 100 || action.completion_prev !== 100 || (action.excel_files_expost?.length > 0 && action.completion_expost !== 100)) return
+    if (!canLoad) return
     try {
+      setLoadError(false)
       setLoading(true)
       const { ok, data } = await api.post("/excel/action_aggregation", {
         collectivity: action.collectivity_id ? { _id: action.collectivity_id } : collectivity,
