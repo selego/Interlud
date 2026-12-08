@@ -388,7 +388,8 @@ const FicheDescription = ({ action }) => (
 const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
     const navigate = useNavigate()
     const { user } = useStore()
-    const [selectedActionId, setSelectedActionId] = useState("")
+    // Depuis une ligne de charte quantifiable, sa fiche est présélectionnée
+    const [selectedActionId, setSelectedActionId] = useState(charterAction?.global_action_id || "")
     const [customName, setCustomName] = useState(charterAction?.name || "")
     const [nameError, setNameError] = useState("")
     const [actions, setActions] = useState([])
@@ -574,7 +575,7 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
           </div>
         )}
 
-        {selectedActionId && <FicheDescription action={actions.find((a) => a._id === selectedActionId)} />}
+        {actions.some((a) => a._id === selectedActionId) && <FicheDescription action={actions.find((a) => a._id === selectedActionId)} />}
 
 
 
