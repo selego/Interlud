@@ -41,22 +41,29 @@ export default function List() {
   // Filtres de la recherche dont le résultat est affiché : l'écran « Créez votre première action » ne dépend pas
   // des filtres en cours de saisie (pas de bascule ni de perte des filtres pendant la nouvelle recherche)
   const resultFilters = useRef(filters)
+  // Numéro de la dernière recherche : une réponse plus ancienne (autre collectivité, filtre précédent) est ignorée
+  const lastRequest = useRef(0)
 
   const fetchActions = async () => {
     if (!collectivity?._id) return;
     const requestFilters = filters
+    const request = ++lastRequest.current
     setSearching(true)
     try {
       const { ok, data, code} = await api.post("/action/search", { collectivity_id: collectivity._id, ...filters })
+      if (request !== lastRequest.current) return
       if (!ok) return toast.error(code || "Une erreur est survenue")
       resultFilters.current = requestFilters
       setActions(data)
     } catch (error) {
+      if (request !== lastRequest.current) return
       toast.error(error.message || "Une erreur est survenue")
     } finally {
-      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
-      setActions((current) => current ?? [])
-      setSearching(false)
+      // Seule la dernière recherche met fin au chargement ; en cas d'échec, état vide après le toast d'erreur
+      if (request === lastRequest.current) {
+        setActions((current) => current ?? [])
+        setSearching(false)
+      }
     }
   };
 

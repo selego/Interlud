@@ -652,9 +652,9 @@ export default function Dashboard({ action }) {
   const [loading, setLoading] = useState(canLoad)
 
   const load = async () => {
+    setLoadError(false)
     if (!canLoad) return
     try {
-      setLoadError(false)
       setLoading(true)
       const { ok, data } = await api.post("/excel/action_aggregation", {
         collectivity: action.collectivity_id ? { _id: action.collectivity_id } : collectivity,
