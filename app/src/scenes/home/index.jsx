@@ -6,6 +6,7 @@ import useStore from "@/services/store"
 import ResultsHidden from "@/components/ResultsHidden"
 import { areResultsHidden } from "@/utils/results"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 
 // ============================================================================
 // Métadonnées d'affichage par clé d'indicateur renvoyée par /excel/home_aggregation
@@ -123,6 +124,7 @@ export default function Home() {
   const [allActions, setAllActions] = useState([])
   const [ready, setReady] = useState(false)
   const [loadingData, setLoadingData] = useState(false)
+  const [aggregationFailed, setAggregationFailed] = useState(false)
 
   useEffect(() => {
     // Acteur public comme acteur économique : sans territoire validé, il faut d'abord en demander un
@@ -132,14 +134,18 @@ export default function Home() {
   }, [user])
 
   const fetchHomeAggregation = async () => {
+    setAggregationFailed(false)
     try {
       setLoadingData(true)
-      const { ok, data } = await api.post("/excel/home_aggregation", { collectivity })
-      console.log(data)
-      if (!ok) return
+      const { ok, data, code } = await api.post("/excel/home_aggregation", { collectivity })
+      if (!ok) {
+        setAggregationFailed(true)
+        return toast.error(code || "Impossible de charger les résultats")
+      }
       setData(data)
     } catch (error) {
-      console.error(error)
+      setAggregationFailed(true)
+      toast.error(error?.code || "Impossible de charger les résultats")
     } finally {
       setLoadingData(false)
     }
@@ -161,6 +167,7 @@ export default function Home() {
     if (!collectivity) return
     setReady(false)
     setData(null)
+    setAggregationFailed(false)
     setAllActions([])
     // Les acteurs économiques ne voient aucun résultat : pas d'agrégation (route refusée par l'API), donc pas de chargement
     setLoadingData(!areResultsHidden(user, collectivity))
@@ -249,6 +256,10 @@ export default function Home() {
         )}
 
         {!areResultsHidden(user, collectivity) && loadingData && !data && <DashboardSkeleton />}
+
+        {!areResultsHidden(user, collectivity) && !loadingData && aggregationFailed && !data && (
+          <LoadError message="Le chargement des résultats a échoué." onRetry={fetchHomeAggregation} />
+        )}
 
         {!areResultsHidden(user, collectivity) && data && indicator && (
         <>

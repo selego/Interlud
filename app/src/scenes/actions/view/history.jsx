@@ -3,6 +3,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import { PRIORITY_LABELS } from "@/utils/constants"
 import { formatCalendarDateFr, formatNumberFr } from "@/utils"
+import Loader from "@/components/loader"
 
 const formatDate = dateString => {
   if (!dateString) return "-"
@@ -93,19 +94,26 @@ const formatSource = source => ({
 }[source] || source || '-')
 
 export default function History({ action, onSave }) {
-  const [logs, setLogs] = useState([])
+  // null : pas encore chargé
+  const [logs, setLogs] = useState(null)
+  const [restoringId, setRestoringId] = useState(null)
   const fetchLogs = async () => {
     try {
       const { ok, data, code } = await api.post(`/log/search`, { action_id: action._id })
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLogs([])
+        return toast.error(code || "Une erreur est survenue")
+      }
       setLogs(data)
     } catch (error) {
+      setLogs([])
       toast.error("Une erreur est survenue lors du chargement des logs")
     }
   }
 
   const handleRestore = async (log) => {
     if (!window.confirm("Êtes-vous sûr de vouloir restaurer l'ancienne valeur ?")) return
+    setRestoringId(log._id)
     try {
       if (log.model_name === "indicator_value" && log.indicator_value_id) {
         const { ok, code } = await api.put(`/indicator_value/${log.indicator_value_id}`, { value: { [log.type_value]: log.previous_value?.[log.type_value] }, source: 'restore' })
@@ -120,6 +128,8 @@ export default function History({ action, onSave }) {
       if (onSave) onSave()
     } catch (error) {
       toast.error("Une erreur est survenue lors de la restauration")
+    } finally {
+      setRestoringId(null)
     }
   }
 
@@ -127,7 +137,8 @@ export default function History({ action, onSave }) {
     fetchLogs()
   }, [action._id])
 
-  if (logs.length === 0) return null;
+  if (!logs) return <Loader />
+  if (!logs.length) return <p className="text-sm text-gray-500">Aucun historique pour cette action.</p>
 
   return (
     <div className="space-y-4">
@@ -178,9 +189,10 @@ export default function History({ action, onSave }) {
                   {log.operation === "update" && (
                     <button
                       onClick={() => handleRestore(log)}
-                      className="mt-2 text-xs text-blue-600 hover:underline"
+                      disabled={!!restoringId}
+                      className="mt-2 text-xs text-blue-600 hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
                     >
-                      Restaurer
+                      {restoringId === log._id ? "Restauration…" : "Restaurer"}
                     </button>
                   )}
                 </div>

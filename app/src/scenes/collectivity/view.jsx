@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
-import { FiUser, FiShield, FiClock, FiEye, FiEyeOff, FiHome, FiX } from "react-icons/fi"
+import { FiUser, FiShield, FiEye, FiEyeOff, FiHome, FiX } from "react-icons/fi"
 import useStore from "@/services/store"
 
 import Modal from "@/components/modal"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import { SkeletonList } from "@/components/Skeleton"
 import api from "@/services/api"
 
@@ -15,12 +16,19 @@ export default function View() {
   const [user, setUser] = useState()
   const [activeTab, setActiveTab] = useState("info")
   const { collectivity } = useStore()
+  // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
+  const [loadFailed, setLoadFailed] = useState(false)
   const getUser = async () => {
+    setLoadFailed(false)
     try {
       const { data, code, ok } = await api.get(`/user/${id}`)
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setUser(data)
     } catch (e) {
+      setLoadFailed(true)
       toast.error("Une erreur est survenue")
     }
   }
@@ -30,6 +38,7 @@ export default function View() {
   }, [id])
 
   // Rechargement direct : la collectivité arrive après le user, les onglets en ont besoin dès le premier rendu
+  if (!user && loadFailed) return <LoadError onRetry={getUser} backTo="/collectivity" />
   if (!user || !collectivity)
     return <Loader />
 
@@ -66,20 +75,9 @@ export default function View() {
           <FiShield size={16} />
           Droits d'action
         </button>
-
-        <button
-          className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
-          }`}
-          onClick={() => setActiveTab("history")}
-        >
-          <FiClock size={16} />
-          Historique actions
-        </button>
       </div>
       {activeTab === "info" && <UserInfoTab user={user} setUser={setUser} />}
       {activeTab === "rights" && <UserActionRightsSection user={user} />}
-      {activeTab === "history" && <UserHistoryTab user={user} />}
     </div>
   )
 }
@@ -87,6 +85,7 @@ export default function View() {
 function UserInfoTab({ user, setUser }) {
   const navigate = useNavigate()
   const { collectivity } = useStore()
+  const [busy, setBusy] = useState(false)
 
   const [values, setValues] = useState({
     name: user?.name || "",
@@ -96,6 +95,7 @@ function UserInfoTab({ user, setUser }) {
   })
 
   const onUpdate = async () => {
+    setBusy(true)
     try {
       const updatedCollectivities = user.collectivities.map((c) => (c.id === collectivity._id ? { ...c, role: values.collectivityRole } : c))
       const payload = { ...values, collectivities: updatedCollectivities }
@@ -108,12 +108,15 @@ function UserInfoTab({ user, setUser }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      setBusy(false)
     }
   }
 
   const onDelete = async () => {
+    if (!confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) return
+    setBusy(true)
     try {
-      if (!confirm("Êtes-vous sûr de vouloir supprimer cet utilisateur ?")) return
       const { ok, data, code } = await api.delete(`/user/${user._id}`)
       if (!ok) return toast.error(code || "Une erreur est survenue")
       toast.success("Utilisateur supprimé")
@@ -121,6 +124,8 @@ function UserInfoTab({ user, setUser }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -141,7 +146,9 @@ function UserInfoTab({ user, setUser }) {
     }
   }
 
+  // Un seul état occupé pour les deux PUT de l'approbation (utilisateur puis acteur économique)
   const handleStatus = async (status) => {
+    setBusy(true)
     try {
       const updatedCollectivities = user.collectivities.map((c) => (c.id === collectivity._id ? { ...c, status } : c))
       const payload = { ...values, collectivities: updatedCollectivities }
@@ -155,6 +162,8 @@ function UserInfoTab({ user, setUser }) {
     } catch (e) {
       console.log(e)
       toast.error("Une erreur est survenue")
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -177,10 +186,10 @@ function UserInfoTab({ user, setUser }) {
             <div className="flex items-center justify-between">
               <span className="text-sm text-yellow-700">Demande en attente</span>
               <div className="flex gap-2">
-                <button onClick={() => handleStatus("approved")} className="px-3 py-1 text-xs button-primary">
+                <button onClick={() => handleStatus("approved")} disabled={busy} className="px-3 py-1 text-xs button-primary disabled:opacity-50">
                   Approuver
                 </button>
-                <button onClick={() => handleStatus("rejected")} className="px-3 py-1 text-xs bg-red-500 text-white hover:bg-red-600 rounded">
+                <button onClick={() => handleStatus("rejected")} disabled={busy} className="px-3 py-1 text-xs bg-red-500 text-white hover:bg-red-600 rounded disabled:opacity-50">
                   Rejeter
                 </button>
               </div>
@@ -229,10 +238,10 @@ function UserInfoTab({ user, setUser }) {
       {/* Boutons bas (identiques) */}
       <div className="pt-6 mt-6 border-t border-light-border">
         <div className="flex justify-end gap-3">
-          <button onClick={onDelete} className="button-primary bg-red-600">
+          <button onClick={onDelete} disabled={busy} className="button-primary bg-red-600 disabled:opacity-50">
             Supprimer
           </button>
-          <button onClick={onUpdate} className="button-primary">
+          <button onClick={onUpdate} disabled={busy} className="button-primary disabled:opacity-50">
             Enregistrer
           </button>
         </div>
