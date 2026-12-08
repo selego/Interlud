@@ -56,6 +56,7 @@ app.use('/notification', require('./controllers/notification'));
 app.use('/contact', require('./controllers/contact'));
 app.use('/faq_question', require('./controllers/faq_question'));
 app.use('/resource', require('./controllers/resource'));
+app.use('/charter_action', require('./controllers/charter_action'));
 
 setupErrorHandler(app);
 app.use(errorHandler(ENVIRONMENT));

@@ -17,6 +17,7 @@ const IndicatorValue = require('../src/models/indicator_value');
 const Log = require('../src/models/log');
 const Collectivity = require('../src/models/collectivity');
 const EconomicActor = require('../src/models/economic_actor');
+const CharterAction = require('../src/models/charter_action');
 const microsoftGraph = require('../src/services/microsoftGraph');
 
 let store;
@@ -79,6 +80,11 @@ Log.insertMany = async (logs) => {
   return logs;
 };
 Collectivity.findById = async () => null;
+// Actions de charte liées : remises « à créer » quand leur action est supprimée
+CharterAction.updateMany = async (filter, update) => {
+  for (const c of store.charterActions) if (c.created_action_id === filter.created_action_id) Object.assign(c, update.$set);
+  return {};
+};
 EconomicActor.findById = async () => null;
 
 let server;
@@ -128,6 +134,10 @@ beforeEach(() => {
     ],
     logs: [],
     graphCalls: [],
+    charterActions: [
+      { _id: 'charter-1', collectivity_id: 'col-a', created_action_id: ACTION_COL },
+      { _id: 'charter-2', collectivity_id: 'col-a', created_action_id: 'bbbbbbbbbbbbbbbbbbbbbbb1' },
+    ],
   };
 });
 
@@ -170,6 +180,17 @@ describe("DELETE /action/:id — action d'une collectivité", () => {
   test('refusé sans authentification', async () => {
     assert.equal((await call('DELETE', `/action/${ACTION_COL}`, null)).status, 401);
     assertNothingDeleted();
+  });
+
+  test("action de charte liée : de nouveau à créer, les autres liens sont conservés", async () => {
+    assert.equal((await call('DELETE', `/action/${ACTION_COL}`, 'adminA')).status, 200);
+    assert.equal(store.charterActions[0].created_action_id, null);
+    assert.equal(store.charterActions[1].created_action_id, 'bbbbbbbbbbbbbbbbbbbbbbb1');
+  });
+
+  test("refus : le lien de l'action de charte est conservé", async () => {
+    assert.equal((await call('DELETE', `/action/${ACTION_COL}`, 'memberB')).status, 403);
+    assert.equal(store.charterActions[0].created_action_id, ACTION_COL);
   });
 });
 
