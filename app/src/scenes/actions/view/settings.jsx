@@ -79,7 +79,7 @@ export default function Settings({ action: initialAction, onSave }) {
       <div className="flex mb-6">
         <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "settings" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+            activeTab === "settings" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
           }`}
           onClick={() => setActiveTab("settings")}
         >
@@ -88,7 +88,7 @@ export default function Settings({ action: initialAction, onSave }) {
         </button>
         <button
           className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green"
+            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
           }`}
           onClick={() => setActiveTab("history")}
         >

@@ -54,7 +54,7 @@ export default function Index() {
     </div>
   );
 
-  if (!action) return <Loader />;
+  if (!action) return <Loader className="min-h-screen" />;
 
   return (
     <>

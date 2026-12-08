@@ -85,7 +85,7 @@ export default function View() {
                 className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
                   activeTab === "info" 
                     ? "text-primary-green border-b-2 border-primary-green" 
-                    : "text-gray-500 hover:text-primary-green"
+                    : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
                 }`}
                 onClick={() => setActiveTab("info")}
               >
@@ -97,7 +97,7 @@ export default function View() {
                 className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
                   activeTab === "values" 
                     ? "text-primary-green border-b-2 border-primary-green" 
-                    : "text-gray-500 hover:text-primary-green"
+                    : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
                 }`}
                 onClick={() => setActiveTab("values")}
               >
