@@ -137,15 +137,13 @@ export default function Home() {
     setAggregationFailed(false)
     try {
       setLoadingData(true)
-      const { ok, data, code } = await api.post("/excel/home_aggregation", { collectivity })
-      if (!ok) {
-        setAggregationFailed(true)
-        return toast.error(code || "Impossible de charger les résultats")
-      }
+      // Pas de toast : sans action complète (onboarding en cours), l'agrégation échoue normalement et rien n'est affiché.
+      // L'échec n'est signalé que dans le bloc des résultats (LoadError avec « Réessayer »).
+      const { ok, data } = await api.post("/excel/home_aggregation", { collectivity })
+      if (!ok) return setAggregationFailed(true)
       setData(data)
     } catch (error) {
       setAggregationFailed(true)
-      toast.error(error?.code || "Impossible de charger les résultats")
     } finally {
       setLoadingData(false)
     }

@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { PRIORITY_LABELS } from "@/utils/constants"
 import { formatCalendarDateFr, formatNumberFr } from "@/utils"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 
 const formatDate = dateString => {
   if (!dateString) return "-"
@@ -97,16 +98,19 @@ export default function History({ action, onSave }) {
   // null : pas encore chargé
   const [logs, setLogs] = useState(null)
   const [restoringId, setRestoringId] = useState(null)
+  // Échec du chargement : la liste déjà affichée reste en place, « Réessayer » seulement si rien n'a pu être chargé
+  const [loadFailed, setLoadFailed] = useState(false)
   const fetchLogs = async () => {
+    setLoadFailed(false)
     try {
       const { ok, data, code } = await api.post(`/log/search`, { action_id: action._id })
       if (!ok) {
-        setLogs([])
+        setLoadFailed(true)
         return toast.error(code || "Une erreur est survenue")
       }
       setLogs(data)
     } catch (error) {
-      setLogs([])
+      setLoadFailed(true)
       toast.error("Une erreur est survenue lors du chargement des logs")
     }
   }
@@ -137,6 +141,7 @@ export default function History({ action, onSave }) {
     fetchLogs()
   }, [action._id])
 
+  if (!logs && loadFailed) return <LoadError message="Le chargement de l'historique a échoué." onRetry={fetchLogs} />
   if (!logs) return <Loader />
   if (!logs.length) return <p className="text-sm text-gray-500">Aucun historique pour cette action.</p>
 
