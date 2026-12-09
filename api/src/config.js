@@ -7,6 +7,11 @@ const APP_URL = process.env.APP_URL || 'http://localhost:3000';
 const SENTRY_DSN = process.env.SENTRY_DSN;
 
 const BREVO_KEY = process.env.BREVO_KEY;
+// Destinataires du formulaire « Contactez-nous » : adresses séparées par des virgules
+const CONTACT_RECIPIENTS = (process.env.CONTACT_RECIPIENTS || '')
+  .split(',')
+  .map((email) => email.trim())
+  .filter(Boolean);
 
 // SSO Joptimiz (OAuth 2.0) — préprod par défaut, prod : JOPTIMIZ_URL=https://login.joptimiz.green
 const JOPTIMIZ_URL = process.env.JOPTIMIZ_URL || 'https://account.joptimiz.preprod.allohouston.fr';
@@ -22,6 +27,7 @@ const CONFIG = {
   APP_URL,
   SENTRY_DSN,
   BREVO_KEY,
+  CONTACT_RECIPIENTS,
   JOPTIMIZ_URL,
   JOPTIMIZ_CLIENT_ID,
   JOPTIMIZ_CLIENT_SECRET,

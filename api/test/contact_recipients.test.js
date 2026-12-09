@@ -1,0 +1,135 @@
+/* eslint-env node */
+// Formulaire « Contactez-nous » : destinataires lus depuis CONTACT_RECIPIENTS, erreur propre si la variable est vide,
+// champs du formulaire échappés dans le HTML du mail.
+// Lancer : npm test (aucune connexion MongoDB ni envoi réel : brevo et Sentry sont simulés).
+process.env.SECRET = 'test-secret';
+
+const { test, describe, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+
+const brevo = require('../src/services/brevo');
+const sentry = require('../src/services/sentry');
+const ERROR_CODES = require('../src/utils/errorCodes');
+
+// ---------- Services simulés ----------
+let sentEmails;
+let captured;
+
+brevo.sendEmail = async (html, options) => {
+  sentEmails.push({ html, options });
+};
+sentry.capture = (error) => captured.push(error);
+
+// Recharge la config et le contrôleur pour relire CONTACT_RECIPIENTS
+const loadContactRouter = (recipients) => {
+  delete process.env.CONTACT_RECIPIENTS;
+  if (recipients !== undefined) process.env.CONTACT_RECIPIENTS = recipients;
+  delete require.cache[require.resolve('../src/config')];
+  delete require.cache[require.resolve('../src/controllers/contact')];
+  return require('../src/controllers/contact');
+};
+
+// ---------- Serveur de test ----------
+const servers = [];
+
+const startServer = async (recipients) => {
+  const app = express();
+  app.use(express.json());
+  app.use('/contact', loadContactRouter(recipients));
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+  servers.push(server);
+  return `http://127.0.0.1:${server.address().port}`;
+};
+
+const post = async (baseUrl, body) => {
+  const response = await fetch(`${baseUrl}/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+};
+
+const validBody = {
+  name: 'Camille Martin',
+  email: 'camille@example.org',
+  subject: 'Question sur les indicateurs',
+  message: 'Bonjour, une question.',
+};
+
+let configured;
+let empty;
+let missing;
+
+before(async () => {
+  configured = await startServer(' premier@example.com, second@example.com ,, troisieme@example.com ');
+  empty = await startServer('  , ');
+  missing = await startServer(undefined);
+});
+
+after(() => servers.forEach((server) => server.close()));
+
+beforeEach(() => {
+  sentEmails = [];
+  captured = [];
+});
+
+describe('POST /contact', () => {
+  test('envoie le message à tous les destinataires de CONTACT_RECIPIENTS', async () => {
+    const res = await post(configured, validBody);
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ok: true });
+    assert.equal(sentEmails.length, 1);
+    assert.deepEqual(sentEmails[0].options.to, [
+      { email: 'premier@example.com' },
+      { email: 'second@example.com' },
+      { email: 'troisieme@example.com' },
+    ]);
+    assert.deepEqual(sentEmails[0].options.replyTo, { email: validBody.email, name: validBody.name });
+    assert.equal(captured.length, 0);
+  });
+
+  for (const [label, getUrl] of [
+    ['vide', () => empty],
+    ['absente', () => missing],
+  ]) {
+    test(`variable ${label} : erreur serveur propre, signalée à Sentry, aucun envoi`, async () => {
+      const res = await post(getUrl(), validBody);
+
+      assert.equal(res.status, 500);
+      assert.deepEqual(res.body, { ok: false, code: ERROR_CODES.SERVER_ERROR });
+      assert.equal(sentEmails.length, 0);
+      assert.equal(captured.length, 1);
+    });
+  }
+
+  test('les champs du formulaire sont échappés dans le HTML et dans l’objet', async () => {
+    const res = await post(configured, {
+      name: '<b>Pirate</b>',
+      email: 'x@example.org"><img src=x>',
+      subject: '<i>Objet</i>',
+      message: '<script>alert("x")</script>',
+    });
+
+    assert.equal(res.status, 200);
+    const { html, options } = sentEmails[0];
+    assert.ok(!html.includes('<script>'), 'la balise <script> ne doit pas ressortir telle quelle');
+    assert.ok(html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;'));
+    assert.ok(!html.includes('<b>Pirate</b>'));
+    assert.ok(html.includes('&lt;b&gt;Pirate&lt;/b&gt;'));
+    assert.ok(!html.includes('<img'));
+    assert.ok(!html.includes('<i>Objet</i>'));
+    assert.equal(options.subject, '[InTerLUD+ Contact] &lt;i&gt;Objet&lt;/i&gt;');
+  });
+
+  test('champ manquant : 400 sans envoi', async () => {
+    const res = await post(configured, { ...validBody, message: '' });
+
+    assert.equal(res.status, 400);
+    assert.equal(sentEmails.length, 0);
+  });
+});
