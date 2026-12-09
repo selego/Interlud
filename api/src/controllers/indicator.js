@@ -55,11 +55,13 @@ router.put("/:id", passport.authenticate("admin", { session: false, failWithErro
     if (logs.length > 0) await Log.insertMany(logs);
 
     const indicator = await Indicator.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    if (!indicator) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
 
     // Les valeurs saisies ne sont remises à zéro que si le type ou les valeurs possibles changent réellement
+    // (comparaison avec l'indicateur enregistré, après normalisation par Mongoose)
     if (
-      ("value_type" in req.body && oldIndicator.value_type !== req.body.value_type) ||
-      ("value_possibilities" in req.body && JSON.stringify(oldIndicator.value_possibilities) !== JSON.stringify(req.body.value_possibilities))
+      ("value_type" in req.body && oldIndicator.value_type !== indicator.value_type) ||
+      ("value_possibilities" in req.body && JSON.stringify(oldIndicator.value_possibilities) !== JSON.stringify(indicator.value_possibilities))
     ) {
       await IndicatorValue.updateMany(
         { indicator_id: req.params.id },
