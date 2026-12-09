@@ -5,6 +5,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import Select from "@/components/Select"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import { FAQ_CATEGORIES } from "@/scenes/faq/data"
 
 export default function View() {
@@ -13,13 +14,19 @@ export default function View() {
   const [question, setQuestion] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const getQuestion = async () => {
+    setLoadFailed(false)
     try {
       const { ok, data, code } = await api.get(`/faq_question/${id}`)
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setQuestion(data)
     } catch (error) {
+      setLoadFailed(true)
       toast.error(error.code || "Une erreur est survenue")
     }
   }
@@ -58,7 +65,7 @@ export default function View() {
     getQuestion()
   }, [id])
 
-  if (!question) return <Loader />
+  if (!question) return loadFailed ? <LoadError onRetry={getQuestion} backTo="/admin/faq" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">

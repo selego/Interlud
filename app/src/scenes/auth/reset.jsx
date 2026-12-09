@@ -9,13 +9,15 @@ import api from "@/services/api"
 
 export default () => {
   const [values, setValues] = useState({ password: "", password1: "" })
+  const [sending, setSending] = useState(false)
 
   const navigate = useNavigate()
   const location = useLocation()
 
   const send = async () => {
+    if (values.password !== values.password1) return toast.error("Les deux mots de passe ne correspondent pas")
+    setSending(true)
     try {
-      if (values.password !== values.password1) return toast.error("Les deux mots de passe ne correspondent pas")
       const { token } = queryString.parse(location.search)
       const res = await api.post("/user/forgot_password_reset", { ...values, token })
       if (!res.ok) throw res
@@ -23,6 +25,8 @@ export default () => {
       navigate("/")
     } catch (e) {
       toast.error(`Erreur lors de la réinitialisation du mot de passe : ${e && e.code}`)
+    } finally {
+      setSending(false)
     }
   }
 
@@ -75,7 +79,7 @@ export default () => {
               />
             </div>
 
-            <LoadingButton className="button-primary w-full" type="submit">
+            <LoadingButton className="button-primary w-full" type="submit" loading={sending}>
               Réinitialiser
             </LoadingButton>
 

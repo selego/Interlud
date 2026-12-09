@@ -13,6 +13,8 @@ export default function View() {
 
     // Échec du chargement initial : message et « Réessayer » au lieu du chargement sans fin
     const [loadFailed, setLoadFailed] = useState(false)
+    const [saving, setSaving] = useState(false)
+    const [deleting, setDeleting] = useState(false)
 
     const getCollectivity = async () => {
       setLoadFailed(false)
@@ -32,23 +34,29 @@ export default function View() {
     const handleDelete = async () => {
       try {
         if (!confirm("Are you sure you want to delete this collectivity?")) return
+        setDeleting(true)
         const { ok, data, code } = await api.delete(`/collectivity/${id}`);
         if (!ok) return toast.error(code || "Une erreur est survenue")
         toast.success("Collectivité supprimée !")
         navigate("/admin/collectivity")
       } catch (error) {
         toast.error(error?.code || "Une erreur est survenue")
+      } finally {
+        setDeleting(false)
       }
     }
 
     const handleSave = async () => {
       try {
         if (collectivity.siren && collectivity.siren.length !== 9) return toast.error("Le SIREN doit contenir 9 chiffres")
+        setSaving(true)
         const { ok, data, code } = await api.put(`/collectivity/${id}`, collectivity);
         if (!ok) return toast.error(code || "Une erreur est survenue")
         toast.success("Collectivité sauvegardée !")
       } catch (error) {
         toast.error(error?.code || "Une erreur est survenue")
+      } finally {
+        setSaving(false)
       }
     }
 
@@ -156,11 +164,11 @@ export default function View() {
 
         <div className="pt-6 mt-6 border-t border-light-border">
           <div className="flex justify-end gap-3">
-            <button onClick={handleDelete} className="button-primary bg-red-600">
-              Supprimer
+            <button onClick={handleDelete} disabled={saving || deleting} className="button-primary bg-red-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {deleting ? "Suppression…" : "Supprimer"}
             </button>
-            <button onClick={handleSave} className="button-primary">
-              Enregistrer
+            <button onClick={handleSave} disabled={saving || deleting} className="button-primary disabled:opacity-60 disabled:cursor-not-allowed">
+              {saving ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
         </div>

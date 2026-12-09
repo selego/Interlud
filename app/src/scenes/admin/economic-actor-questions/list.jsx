@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import api from "@/services/api"
 import toast from "react-hot-toast"
-import { SkeletonRows } from "@/components/Skeleton"
+import Skeleton, { SkeletonRows } from "@/components/Skeleton"
 import Pagination from "@/components/pagination"
 import Checkbox from "@codegouvfr/react-dsfr/Checkbox"
 
@@ -107,13 +107,18 @@ export default function List() {
 function IntroText() {
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const fetchForm = async () => {
     try {
       const { ok, data, code } = await api.get("/economic_actor_form")
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setForm(data)
     } catch (error) {
+      setLoadFailed(true)
       toast.error(error.code || "Une erreur est survenue")
     }
   }
@@ -136,7 +141,18 @@ function IntroText() {
     fetchForm()
   }, [])
 
-  if (!form) return null
+  // Échec du chargement : bloc masqué (le toast signale l'erreur)
+  if (!form && loadFailed) return null
+  // Squelette du bloc tant que le texte n'a pas répondu
+  if (!form)
+    return (
+      <div className="space-y-4 card-shadow mb-6" role="status" aria-live="polite">
+        <span className="sr-only">Chargement…</span>
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    )
 
   return (
     <div className="space-y-4 card-shadow mb-6">

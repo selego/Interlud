@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import Modal from "@/components/modal"
 import Select from "@/components/Select"
+import Loader from "@/components/loader"
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import { FORBIDDEN_CHARACTERS_HINT, ACTION_NAME_ERRORS, ACTION_NAME_MAX_LENGTH, getActionNameError } from "@/utils/fileName"
@@ -34,26 +35,42 @@ export default function List() {
   const [actions, setActions] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [filters, setFilters] = useState({ pilote: "", budget_min: "", budget_max: "" })
+  // Recherche en cours après un changement de filtre : indicateur discret, la liste affichée reste en place pendant la saisie
+  const [searching, setSearching] = useState(false)
   const { collectivity, user, isCollectivityLoading } = useStore()
   // Filtres de la recherche dont le résultat est affiché : l'écran « Créez votre première action » ne dépend pas
   // des filtres en cours de saisie (pas de bascule ni de perte des filtres pendant la nouvelle recherche)
   const resultFilters = useRef(filters)
+  // Numéro de la dernière recherche : une réponse plus ancienne (autre collectivité, filtre précédent) est ignorée
+  const lastRequest = useRef(0)
 
   const fetchActions = async () => {
     if (!collectivity?._id) return;
     const requestFilters = filters
+    const request = ++lastRequest.current
+    setSearching(true)
     try {
       const { ok, data, code} = await api.post("/action/search", { collectivity_id: collectivity._id, ...filters })
+      if (request !== lastRequest.current) return
       if (!ok) return toast.error(code || "Une erreur est survenue")
       resultFilters.current = requestFilters
       setActions(data)
     } catch (error) {
+      if (request !== lastRequest.current) return
       toast.error(error.message || "Une erreur est survenue")
     } finally {
-      // Échec de la recherche : on sort du chargement (état vide après le toast d'erreur)
-      setActions((current) => current ?? [])
+      // Seule la dernière recherche met fin au chargement ; en cas d'échec, état vide après le toast d'erreur
+      if (request === lastRequest.current) {
+        setActions((current) => current ?? [])
+        setSearching(false)
+      }
     }
   };
+
+  // Changement de collectivité : les actions de la précédente ne doivent pas rester affichées → squelette
+  useEffect(() => {
+    setActions(null)
+  }, [collectivity?._id])
 
   useEffect(() => {
     fetchActions()
@@ -159,6 +176,7 @@ export default function List() {
             className="input-primary w-32"
           />
         </div>
+        {searching && actions && <Loader size="small" />}
       </div>
 
       <table className="w-full overflow-hidden card-shadow">
@@ -392,7 +410,8 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
     const [selectedActionId, setSelectedActionId] = useState(charterAction?.global_action_id || "")
     const [customName, setCustomName] = useState(charterAction?.name || "")
     const [nameError, setNameError] = useState("")
-    const [actions, setActions] = useState([])
+    // null tant que les types d'action n'ont pas répondu : squelette au lieu d'une grille vide
+    const [actions, setActions] = useState(null)
     const [startedBeforeInterlud, setStartedBeforeInterlud] = useState(null)
     const [isDraft, setIsDraft] = useState(false)
     const [year,setYear] = useState( { init: null, prev: null })
@@ -407,6 +426,9 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
         setActions(data)
       } catch (error) {
         toast.error(error.message || "Une erreur est survenue")
+      } finally {
+        // Échec : on sort du chargement (message « Aucun type d'action » après le toast d'erreur)
+        setActions((current) => current ?? [])
       }
     }
 
@@ -430,7 +452,7 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
         if (!year.prev) return toast.error("Veuillez sélectionner une année prévisionnelle")
         if (startedBeforeInterlud === null) return toast.error("Veuillez indiquer si la mise en œuvre avait commencé avant InTerLUD+")
 
-        const selectedAction = actions.find(a => a._id === selectedActionId)
+        const selectedAction = actions?.find(a => a._id === selectedActionId)
         // Sans nom personnalisé, l'action prend le nom de la fiche : c'est lui qui est contrôlé
         const toNameError = (error) => customName.trim() ? error : `Le nom de la fiche « ${selectedAction.name} » ne peut pas servir de nom d'action : saisissez un nom personnalisé. ${error}`
         const localNameError = getActionNameError(customName.trim() || selectedAction.name)
@@ -540,8 +562,10 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
         </p>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6 lg:h-[calc(100vh-14rem)] lg:max-h-[760px]">
           <div className="lg:overflow-y-auto pr-1 -mr-1" role="radiogroup" aria-label="Type d’action">
+            {!actions && <SkeletonList rows={6} className="p-1" />}
+            {actions?.length === 0 && <p className="p-1 text-sm text-gray-500">Aucun type d’action disponible.</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1">
-              {actions.map((action) => (
+              {(actions || []).map((action) => (
                 <button
                   key={action._id}
                   type="button"
@@ -575,7 +599,7 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
           </div>
         )}
 
-        {actions.some((a) => a._id === selectedActionId) && <FicheDescription action={actions.find((a) => a._id === selectedActionId)} />}
+        {actions?.some((a) => a._id === selectedActionId) && <FicheDescription action={actions.find((a) => a._id === selectedActionId)} />}
 
 
 
