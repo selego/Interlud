@@ -560,14 +560,13 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
     user.set(update);
     await user.save();
 
-    res.status(200).send({ ok: true, data: user });
-
     // Demandes passées de « en attente » à « approuvée » : l'utilisateur est prévenu que son accès est ouvert (après la réponse)
     const opened = (user.collectivities || []).filter((c) => c?.status === 'approved' && pendingIds.includes(String(c.id)));
+    res.status(200).send({ ok: true, data: user });
     (async () => {
       for (const entry of opened) {
         const collectivity = mongoose.isValidObjectId(entry.id) ? await Collectivity.findById(entry.id).catch(capture) : null;
-        await sendAccessOpenedEmail(user, collectivity?.name || entry.name);
+        await sendAccessOpenedEmail(user, collectivity?.name || entry.name || 'votre collectivité');
       }
     })().catch(capture);
   } catch (error) {
@@ -1059,7 +1058,11 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
     user.collectivities = [...(user.collectivities || []), { id: collectivityId, name: collectivity.name, role: user.role || 'user', status: 'pending' }];
     await user.save();
 
-    const adminCollectivity = await UserObject.find({ collectivities: { $elemMatch: { id: collectivityId, role: 'admin' } } });
+    // La demande est enregistrée : une erreur de lecture ici ne doit pas renvoyer d'erreur à l'utilisateur
+    const adminCollectivity = await UserObject.find({ collectivities: { $elemMatch: { id: collectivityId, role: 'admin' } } }).catch((error) => {
+      capture(error);
+      return [];
+    });
     const mailedAdminIds = [];
     const redirectUrl = `${config.APP_URL}/collectivity?collectivityId=${collectivityId}`;
 
@@ -1082,10 +1085,10 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
             </div>
 
             <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-              <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${admin.name},</p>
+              <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${escapeHtml(admin.name)},</p>
 
               <p style="font-size: 16px; margin-bottom: 20px;">
-                <strong>${user.name}</strong> a demandé à rejoindre la collectivité <strong>${collectivity.name}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>InTerLUD+</strong>.
               </p>
 
               <div style="text-align: center; margin: 40px 0;">
