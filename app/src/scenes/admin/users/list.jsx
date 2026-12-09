@@ -64,7 +64,10 @@ export default function List() {
                 {user.collectivities?.length > 0 ? (
                   <div className="flex flex-col gap-1">
                     {user.collectivities.map((c, i) => (
-                      <span key={i}>{c.name}</span>
+                      // Une seule ligne par nom, pour rester aligné avec la colonne Statut (nom complet au survol)
+                      <span key={i} className="block max-w-xs truncate" title={c.name}>
+                        {c.name}
+                      </span>
                     ))}
                   </div>
                 ) : (
