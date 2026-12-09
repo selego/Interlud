@@ -10,16 +10,20 @@ import api from "@/services/api"
 export default () => {
   const [done, setDone] = useState(false)
   const [email, setEmail] = useState("")
+  const [sending, setSending] = useState(false)
 
   const send = async () => {
+    if (!validator.isEmail(email)) return toast.error("Adresse e-mail invalide")
+    setSending(true)
     try {
-      if (!validator.isEmail(email)) return toast.error("Adresse e-mail invalide")
       const { ok, code } = await api.post("/user/forgot_password", { email })
       if (!ok) return toast.error(code || "Une erreur est survenue")
       toast.success("Demande envoyée !")
       setDone(true)
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setSending(false)
     }
   }
 
@@ -72,7 +76,7 @@ export default () => {
                 />
               </div>
 
-              <LoadingButton className="button-primary w-full" type="submit">
+              <LoadingButton className="button-primary w-full" type="submit" loading={sending}>
                 Envoyer le lien
               </LoadingButton>
 

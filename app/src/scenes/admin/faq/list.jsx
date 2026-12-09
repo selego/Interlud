@@ -4,6 +4,8 @@ import Modal from "@/components/modal"
 import Select from "@/components/Select"
 import api from "@/services/api"
 import toast from "react-hot-toast"
+import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import { FAQ_CATEGORIES } from "@/scenes/faq/data"
 
 export default function List() {
@@ -11,13 +13,19 @@ export default function List() {
   const [faq, setFaq] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const fetchFaq = async () => {
+    setLoadFailed(false)
     try {
       const { ok, data, code, isDefault } = await api.post("/faq_question/search", {})
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setFaq({ questions: data, isDefault })
     } catch (error) {
+      setLoadFailed(true)
       toast.error(error.code || "Une erreur est survenue")
     }
   }
@@ -40,7 +48,7 @@ export default function List() {
     fetchFaq()
   }, [])
 
-  if (!faq) return null
+  if (!faq) return loadFailed ? <LoadError onRetry={fetchFaq} /> : <Loader />
 
   return (
     <div className="p-8">

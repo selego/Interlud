@@ -8,6 +8,7 @@ const { searchRegex, isInvalidSearch, pickSortField } = require('../utils/search
 const { capture } = require('../services/sentry');
 const { createFolder, duplicateExcelFile, aggregationTemplateFileId } = require('../services/microsoftGraph');
 const { pickFields } = require('../utils');
+const { DEMO_COLLECTIVITY_NAME } = require('../utils/constants');
 
 const COLLECTIVITY_UPDATABLE_FIELDS = ['name', 'description', 'department', 'population', 'siren', 'area'];
 
@@ -63,15 +64,22 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
       const actionCounts = await Action.aggregate([{ $match: { collectivity_id: { $in: collectivityIds }, type: { $ne: 'config' } } }, { $group: { _id: '$collectivity_id', count: { $sum: 1 } } }]);
       const countMap = Object.fromEntries(actionCounts.map((a) => [a._id, a.count]));
       const allCollectivities = await Collectivity.find(query);
-      const sorted = allCollectivities.map((c) => ({ ...c.toObject(), action_count: countMap[c._id.toString()] || 0 })).sort((a, b) => sortOrder * (a.action_count - b.action_count));
+      const sorted = allCollectivities.map((c) => ({ ...c.toObject(), action_count: countMap[c._id.toString()] || 0 })).sort((a, b) => (a.name === DEMO_COLLECTIVITY_NAME) - (b.name === DEMO_COLLECTIVITY_NAME) || sortOrder * (a.action_count - b.action_count));
       const data = sorted.slice(skip, skip + limit);
       return res.status(200).send({ ok: true, data, total });
     }
 
-    const data = await Collectivity.find(query)
+    // La collectivité de démonstration passe en fin de liste : les autres sont paginées d'abord, elle vient juste après la dernière
+    const othersQuery = { ...query, $nor: [{ name: DEMO_COLLECTIVITY_NAME }] };
+    const othersTotal = await Collectivity.countDocuments(othersQuery);
+    const data = await Collectivity.find(othersQuery)
       .sort({ [sortBy]: sortOrder })
       .skip(skip)
       .limit(limit);
+    if (total > othersTotal && othersTotal >= skip && othersTotal < skip + limit) {
+      const demo = await Collectivity.findOne({ name: DEMO_COLLECTIVITY_NAME });
+      if (demo) data.push(demo);
+    }
     // Add action counts
     const collectivityIds = data.map((c) => c._id.toString());
     const actionCounts = await Action.aggregate([{ $match: { collectivity_id: { $in: collectivityIds }, type: { $ne: 'config' } } }, { $group: { _id: '$collectivity_id', count: { $sum: 1 } } }]);

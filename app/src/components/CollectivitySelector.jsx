@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
 import api from "@/services/api";
 import toast from "react-hot-toast";
+import Loader from "@/components/loader";
 
 const CollectivitySelector = ({ onSelect }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [selectedCollectivity, setSelectedCollectivity] = useState(null);
   const dropdownRef = useRef(null);
-  const [collectivities, setCollectivities] = useState([]);
+  // null tant que la première recherche n'a pas répondu : pas de « Aucune collectivité trouvée » avant la réponse
+  const [collectivities, setCollectivities] = useState(null);
   const [filters, setFilters] = useState({search: ""});
 
   const fetchCollectivities = async () => {
@@ -17,6 +19,9 @@ const CollectivitySelector = ({ onSelect }) => {
     } catch (error) {
       console.error("Error fetching collectivities:", error);
       toast.error("Une erreur est survenue");
+    } finally {
+      // Échec : on sort du chargement (message « Aucune collectivité trouvée » après le toast d'erreur)
+      setCollectivities((current) => current ?? []);
     }
   };
 
@@ -74,7 +79,12 @@ const CollectivitySelector = ({ onSelect }) => {
       
       {isDropdownOpen && (
         <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-          {collectivities.length > 0 ? (
+          {!collectivities && (
+            <div className="px-4 py-3">
+              <Loader size="small" />
+            </div>
+          )}
+          {collectivities?.length > 0 && (
             collectivities.map((c) => (
               <div
                 key={c._id}
@@ -94,7 +104,8 @@ const CollectivitySelector = ({ onSelect }) => {
                 </div>
               </div>
             ))
-          ) : (
+          )}
+          {collectivities?.length === 0 && (
             <div className="px-4 py-3 text-gray-500 text-center">
               Aucune collectivité trouvée
             </div>

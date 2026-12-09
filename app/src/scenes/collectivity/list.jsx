@@ -6,18 +6,7 @@ import { useNavigate } from "react-router-dom"
 import validator from "validator"
 import Modal from "@/components/modal"
 import { SkeletonRows } from "@/components/Skeleton"
-
-const ROLE_LABELS = {
-  user: "Utilisateur",
-  admin: "Administrateur",
-  economic_actor: "Acteur économique"
-}
-
-const ROLE_COLORS = {
-  user: "bg-gray-100 text-gray-800",
-  admin: "bg-blue-100 text-blue-800",
-  economic_actor: "bg-green-100 text-green-800"
-}
+import { RoleBadge, StatusBadge } from "@/components/UserBadges"
 
 export default function List() {
   const navigate = useNavigate()
@@ -109,22 +98,10 @@ export default function List() {
                 <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">{user.economic_actor_name || "-"}</td>
                 <td className="px-6 py-4 text-sm text-gray-600">
-                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ROLE_COLORS[collectivityData?.role || "user"]}`}>
-                    {ROLE_LABELS[collectivityData?.role || "user"]}
-                  </span>
+                  <RoleBadge role={collectivityData?.role || "user"} />
                 </td>
                 <td className="px-6 py-4 text-sm text-gray-600">
-                  <span
-                    className={`px-2 py-1 rounded-full text-xs ${
-                      collectivityData?.status === "approved"
-                        ? "bg-green-100 text-green-800"
-                        : collectivityData?.status === "pending"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {collectivityData?.status === "approved" ? "Approuvé" : collectivityData?.status === "pending" ? "En attente" : "Rejeté"}
-                  </span>
+                  <StatusBadge status={collectivityData?.status} />
                 </td>
                 <td className="px-6 py-4 text-sm text-gray-600">
                   {user.last_login_at && !isNaN(new Date(user.last_login_at).getTime()) ? new Date(user.last_login_at).toLocaleDateString("fr-FR") : "Jamais"}

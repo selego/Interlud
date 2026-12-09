@@ -6,6 +6,7 @@ import useStore from "@/services/store"
 import ResultsHidden from "@/components/ResultsHidden"
 import { areResultsHidden } from "@/utils/results"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 
 // ============================================================================
 // Métadonnées d'affichage par clé d'indicateur renvoyée par /excel/home_aggregation
@@ -116,13 +117,14 @@ const buildEmissionChart = (em, sheetsWithExpost) => {
 
 
 export default function Home() {
-  const { user, collectivity, isCollectivityLoading } = useStore()
+  const { user, collectivity, economicActor, isCollectivityLoading } = useStore()
   const navigate = useNavigate()
   const [activeIndicator, setActiveIndicator] = useState("GES")
   const [data, setData] = useState(null)
   const [allActions, setAllActions] = useState([])
   const [ready, setReady] = useState(false)
   const [loadingData, setLoadingData] = useState(false)
+  const [aggregationFailed, setAggregationFailed] = useState(false)
 
   useEffect(() => {
     // Acteur public comme acteur économique : sans territoire validé, il faut d'abord en demander un
@@ -132,14 +134,16 @@ export default function Home() {
   }, [user])
 
   const fetchHomeAggregation = async () => {
+    setAggregationFailed(false)
     try {
       setLoadingData(true)
+      // Pas de toast : sans action complète (onboarding en cours), l'agrégation échoue normalement et rien n'est affiché.
+      // L'échec n'est signalé que dans le bloc des résultats (LoadError avec « Réessayer »).
       const { ok, data } = await api.post("/excel/home_aggregation", { collectivity })
-      console.log(data)
-      if (!ok) return
+      if (!ok) return setAggregationFailed(true)
       setData(data)
     } catch (error) {
-      console.error(error)
+      setAggregationFailed(true)
     } finally {
       setLoadingData(false)
     }
@@ -161,6 +165,7 @@ export default function Home() {
     if (!collectivity) return
     setReady(false)
     setData(null)
+    setAggregationFailed(false)
     setAllActions([])
     // Les acteurs économiques ne voient aucun résultat : pas d'agrégation (route refusée par l'API), donc pas de chargement
     setLoadingData(!areResultsHidden(user, collectivity))
@@ -215,7 +220,10 @@ export default function Home() {
         {/* Header */}
         <div className="mb-5">
           <h1 className="text-font-primary text-4xl">
-            Tableau de bord <span className="font-bold text-primary-green">{collectivity.name}</span>
+            Tableau de bord{" "}
+            <span className="font-bold text-primary-green">
+              {user?.role === "economic_actor" && economicActor?.name ? `${economicActor.name}, ${collectivity.name}` : collectivity.name}
+            </span>
           </h1>
         </div>
 
@@ -249,6 +257,10 @@ export default function Home() {
         )}
 
         {!areResultsHidden(user, collectivity) && loadingData && !data && <DashboardSkeleton />}
+
+        {!areResultsHidden(user, collectivity) && !loadingData && aggregationFailed && !data && (
+          <LoadError message="Le chargement des résultats a échoué." onRetry={fetchHomeAggregation} />
+        )}
 
         {!areResultsHidden(user, collectivity) && data && indicator && (
         <>

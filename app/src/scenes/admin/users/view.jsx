@@ -3,10 +3,11 @@ import React, { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { SkeletonRows } from "@/components/Skeleton"
-import { FiUser, FiShield, FiClock, FiEye, FiEyeOff, FiHome, FiX, FiArrowLeft, FiSend } from "react-icons/fi"
+import { FiUser, FiShield, FiEye, FiEyeOff, FiHome, FiX, FiArrowLeft, FiSend } from "react-icons/fi"
 
 import Modal from "@/components/modal"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import api from "@/services/api"
 import Select from "@/components/Select"
 
@@ -15,13 +16,19 @@ export default function View() {
   const navigate = useNavigate()
   const [user, setUser] = useState()
   const [activeTab, setActiveTab] = useState("info")
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const getUser = async () => {
+    setLoadFailed(false)
     try {
       const { data, code, ok } = await api.get(`/user/${id}`)
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setUser(data)
     } catch (e) {
+      setLoadFailed(true)
       toast.error("Une erreur est survenue")
     }
   }
@@ -30,8 +37,7 @@ export default function View() {
     getUser()
   }, [id])
 
-  if (!user)
-    return <Loader />
+  if (!user) return loadFailed ? <LoadError onRetry={getUser} backTo="/admin/users" /> : <Loader />
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 py-8">
@@ -85,20 +91,9 @@ export default function View() {
           <FiShield size={16} />
           Droits d'action
         </button>
-
-        <button
-          className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
-            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
-          }`}
-          onClick={() => setActiveTab("history")}
-        >
-          <FiClock size={16} />
-          Historique actions
-        </button>
       </div>
       {activeTab === "info" && <UserInfoTab user={user} setUser={setUser} />}
       {activeTab === "rights" && <UserActionRightsSection user={user} />}
-      {activeTab === "history" && <UserHistoryTab user={user} />}
       {activeTab === "collectivities" && <UserCollectivitiesTab user={user} setUser={setUser} />}
     </div>
   )
