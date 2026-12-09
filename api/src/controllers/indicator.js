@@ -55,17 +55,19 @@ router.put("/:id", passport.authenticate("admin", { session: false, failWithErro
     if (logs.length > 0) await Log.insertMany(logs);
 
     const indicator = await Indicator.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    res.status(200).send({ ok: true, data: indicator });
-    
-    if (oldIndicator.value_type !== req.body.value_type || JSON.stringify(oldIndicator.value_possibilities) !== JSON.stringify(req.body.value_possibilities)) {
-      IndicatorValue.updateMany(
-        { indicator_id: req.params.id }, 
-        { 
-          $set: { indicator_type: req.body.value_type, indicator_value_possibilities: req.body.value_possibilities, value: null } 
-        }
-      ).catch(error => { capture(error)});
+
+    // Les valeurs saisies ne sont remises à zéro que si le type ou les valeurs possibles changent réellement
+    if (
+      ("value_type" in req.body && oldIndicator.value_type !== req.body.value_type) ||
+      ("value_possibilities" in req.body && JSON.stringify(oldIndicator.value_possibilities) !== JSON.stringify(req.body.value_possibilities))
+    ) {
+      await IndicatorValue.updateMany(
+        { indicator_id: req.params.id },
+        { $set: { indicator_type: indicator.value_type, indicator_value_possibilities: indicator.value_possibilities, value: null } }
+      );
     }
 
+    return res.status(200).send({ ok: true, data: indicator });
   } catch (error) {
     capture(error);
     return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
