@@ -65,7 +65,7 @@ let empty;
 let missing;
 
 before(async () => {
-  configured = await startServer(' premier@example.com, second@example.com ,, troisieme@example.com ');
+  configured = await startServer(' premier@example.com, second@example.com ;, troisieme@example.com ');
   empty = await startServer('  , ');
   missing = await startServer(undefined);
 });
@@ -107,7 +107,7 @@ describe('POST /contact', () => {
     });
   }
 
-  test('les champs du formulaire sont échappés dans le HTML et dans l’objet', async () => {
+  test('les champs du formulaire sont échappés dans le HTML, l’objet reste en texte brut', async () => {
     const res = await post(configured, {
       name: '<b>Pirate</b>',
       email: 'x@example.org"><img src=x>',
@@ -123,7 +123,8 @@ describe('POST /contact', () => {
     assert.ok(html.includes('&lt;b&gt;Pirate&lt;/b&gt;'));
     assert.ok(!html.includes('<img'));
     assert.ok(!html.includes('<i>Objet</i>'));
-    assert.equal(options.subject, '[InTerLUD+ Contact] &lt;i&gt;Objet&lt;/i&gt;');
+    // L'objet d'un mail est du texte brut : il n'est pas échappé en HTML
+    assert.equal(options.subject, '[InTerLUD+ Contact] <i>Objet</i>');
   });
 
   test('champ manquant : 400 sans envoi', async () => {

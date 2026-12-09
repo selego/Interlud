@@ -24,6 +24,7 @@ Health check : `GET /` → `{ name: "api", environment, last_deployed_at }`.
 | `MONGODB_ENDPOINT` | URI MongoDB |
 | `SECRET` | Clé de signature JWT |
 | `BREVO_KEY` | Emails transactionnels (invitations, reset, contact) |
+| `CONTACT_RECIPIENTS` | Destinataires du formulaire de contact, séparés par des virgules |
 | `SENTRY_DSN` | Monitoring (production) |
 | `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET` | Azure AD : synchro Excel / SharePoint via Microsoft Graph |
 | `JOPTIMIZ_URL`, `JOPTIMIZ_CLIENT_ID`, `JOPTIMIZ_CLIENT_SECRET`, `JOPTIMIZ_REDIRECT_URI` | SSO Joptimiz (OAuth 2.0) |

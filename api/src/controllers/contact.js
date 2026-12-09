@@ -44,7 +44,7 @@ router.post('/', async (req, res) => {
     `;
 
     await brevo.sendEmail(html, {
-      subject: `[InTerLUD+ Contact] ${safe.subject}`,
+      subject: `[InTerLUD+ Contact] ${subject}`,
       sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
       to: CONTACT_RECIPIENTS.map((recipient) => ({ email: recipient })),
       replyTo: { email, name },

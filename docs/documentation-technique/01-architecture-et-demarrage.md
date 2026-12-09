@@ -137,6 +137,7 @@ Les variables d'environnement sont exportées depuis ce fichier. Exception : les
 | `APP_URL` | Non | URL du frontend (défaut http://localhost:3000) |
 | `SENTRY_DSN` | Non | DSN Sentry |
 | `BREVO_KEY` | Non | Clé API Brevo (emails, contact) |
+| `CONTACT_RECIPIENTS` | **Oui** (formulaire de contact) | Destinataires du formulaire « Contactez-nous », séparés par des virgules |
 | `TENANT_ID` / `CLIENT_ID` / `CLIENT_SECRET` | Non* | Azure AD / App (Graph) — lus directement dans `microsoftGraph.js` |
 | `JOPTIMIZ_URL` | Non | URL du serveur OAuth Joptimiz (défaut préprod ; prod : `https://login.joptimiz.green`) |
 | `JOPTIMIZ_CLIENT_ID` | Non | Identifiant client OAuth (défaut `evalud`) |

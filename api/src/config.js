@@ -7,9 +7,9 @@ const APP_URL = process.env.APP_URL || 'http://localhost:3000';
 const SENTRY_DSN = process.env.SENTRY_DSN;
 
 const BREVO_KEY = process.env.BREVO_KEY;
-// Destinataires du formulaire « Contactez-nous » : adresses séparées par des virgules
+// Destinataires du formulaire « Contactez-nous » : adresses séparées par des virgules (ou des points-virgules)
 const CONTACT_RECIPIENTS = (process.env.CONTACT_RECIPIENTS || '')
-  .split(',')
+  .split(/[,;]/)
   .map((email) => email.trim())
   .filter(Boolean);
 
