@@ -11,6 +11,12 @@ const ROLE_LABELS = {
   economic_actor: "Acteur économique"
 }
 
+const STATUS_LABELS = {
+  pending: "En attente",
+  approved: "Approuvé",
+  rejected: "Rejeté"
+}
+
 export default function List() {
   const navigate = useNavigate()
   // null tant que la recherche n'a pas répondu : squelette de tableau plutôt qu'un tableau vide
@@ -19,7 +25,7 @@ export default function List() {
 
   const fetchUsers = async () => {
     try {
-      const { data, ok, code } = await api.post("/user/search", {})
+      const { data, ok, code } = await api.post("/user/search", { sort: { createdAt: -1 } })
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setUsers(data)
     } catch (error) {
@@ -51,11 +57,12 @@ export default function List() {
             <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Organisation</th>
             <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Rôle</th>
             <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Collectivités</th>
+            <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Statut</th>
             <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Dernière connexion</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
-          {!users && <SkeletonRows cols={6} />}
+          {!users && <SkeletonRows cols={7} />}
           {users?.map((user) => (
             <tr key={user._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate(`/admin/users/${user._id}`)}>
               <td className="px-6 py-4 text-sm font-medium text-gray-900">{user.name}</td>
@@ -66,19 +73,25 @@ export default function List() {
               </td>
               <td className="px-6 py-4 text-sm text-gray-600">
                 {user.collectivities?.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-col gap-1">
                     {user.collectivities.map((c, i) => (
-                      <span
-                        key={i}
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                          c.status === "approved" ? "bg-green-100 text-green-800" : c.status === "pending" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-800"
-                        }`}>
-                        {c.name}
-                      </span>
+                      <span key={i}>{c.name}</span>
                     ))}
                   </div>
                 ) : (
                   <span className="text-gray-400">Aucune</span>
+                )}
+              </td>
+              <td className="px-6 py-4 text-sm text-gray-600">
+                {/* Un statut par collectivité, dans le même ordre que la colonne Collectivités */}
+                {user.collectivities?.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    {user.collectivities.map((c, i) => (
+                      <span key={i}>{STATUS_LABELS[c.status] || STATUS_LABELS.rejected}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-gray-400">-</span>
                 )}
               </td>
               <td className="px-6 py-4 text-sm text-gray-600">
