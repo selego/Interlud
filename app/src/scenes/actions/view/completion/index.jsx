@@ -7,6 +7,7 @@ import { shouldDisplayIndicatorFromMap, fetchConditionValuesMap, isIndicatorValu
 import useStore from "@/services/store"
 import { areActionResultsHidden } from "@/utils/results"
 import Loader from "@/components/loader"
+import LoadError from "@/components/LoadError"
 import ProgressCircle from "@/components/ProgressCircle"
 import Modal from "@/components/modal"
 import Select from "@/components/Select"
@@ -32,6 +33,7 @@ export default function Completion({ action, onSave }) {
   const [activeYear, setActiveYear] = useState(null)
   const [stats, setStats] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [isAddYearOpen, setIsAddYearOpen] = useState(false)
 
   const situationYears = stats?.situationYears || {}
@@ -46,17 +48,27 @@ export default function Completion({ action, onSave }) {
 
   const fetchStats = async () => {
     try {
+      setLoadFailed(false)
       const { ok, data, code } = await api.post("/indicator_value/stats", { action_id: action._id })
-      if (!ok) return toast.error(code || "Une erreur est survenue")
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
       setStats(data)
     } catch (error) {
       console.error(error)
+      setLoadFailed(true)
+      toast.error("Une erreur est survenue")
     }
   }
 
-  useEffect(() => {
+  const loadStats = () => {
     setIsLoading(true)
     fetchStats().finally(() => setIsLoading(false))
+  }
+
+  useEffect(() => {
+    loadStats()
   }, [action._id, action.collectivity_id])
 
   useEffect(() => {
@@ -73,6 +85,8 @@ export default function Completion({ action, onSave }) {
   }, [stats])
 
   if (isLoading) return <Loader className="min-h-screen" />
+  // Échec du chargement initial : ne pas afficher « Aucun indicateur » à tort
+  if (!stats && loadFailed) return <LoadError onRetry={loadStats} />
 
   return (
     <div className="min-h-screen p-8">

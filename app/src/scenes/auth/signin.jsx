@@ -7,6 +7,7 @@ import { apiURL } from "@/config"
 
 export default () => {
   const [values, setValues] = useState({ email: "", password: "" })
+  const [isLoggingIn, setIsLoggingIn] = useState(false)
   const { user, setUser, setCollectivity, setActionRights, setEconomicActor } = store()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -18,6 +19,8 @@ export default () => {
   }, [])
 
   const login = async () => {
+    if (isLoggingIn) return
+    setIsLoggingIn(true)
     try {
       const { ok, code, user, token, userActionRights, collectivity, economicActor } = await api.post(`/user/signin`, values)
       if (!ok) return toast.error(code || "Une erreur est survenue")
@@ -31,6 +34,8 @@ export default () => {
       else localStorage.removeItem("selectedCollectivityId")
     } catch (error) {
       toast.error(error.code || "Une erreur est survenue")
+    } finally {
+      setIsLoggingIn(false)
     }
   }
 
@@ -89,8 +94,8 @@ export default () => {
               </Link>
             </div>
 
-            <button onClick={login} className="button-primary w-full">
-              Se connecter
+            <button type="submit" disabled={isLoggingIn} className="button-primary w-full disabled:opacity-70 disabled:cursor-not-allowed">
+              {isLoggingIn ? "Connexion…" : "Se connecter"}
             </button>
           </form>
 

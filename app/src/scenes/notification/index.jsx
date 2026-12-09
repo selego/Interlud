@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import api from "@/services/api";
 import toast from "react-hot-toast";
 import useStore from "@/services/store";
+import Loader from "@/components/loader";
 import { formatDateTimeFr } from "@/utils";
 
 export default function Notification() {
@@ -36,13 +37,7 @@ export default function Notification() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
+  if (loading) return <Loader />;
 
   return (
     <div className="max-w-4xl mx-auto p-6">

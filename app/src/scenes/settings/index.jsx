@@ -44,6 +44,7 @@ export default function Settings() {
 function ProfileTab({ user }) {
   const [values, setValues] = useState({email: user?.email || "", name: user?.name || "", notifications_email: user?.notifications_email ?? true, notifications_push: user?.notifications_push ?? true})
   const { setUser } = useStore()
+  const [saving, setSaving] = useState(false)
 
   const updateNotifications = async (updated) => {
     try {
@@ -56,6 +57,7 @@ function ProfileTab({ user }) {
   }
 
   const updateUser = async () => {
+    setSaving(true)
     try {
       const { ok, data, code } = await api.put("/user", values)
       if (!ok) return toast.error(code || "Erreur lors de la mise à jour des informations")
@@ -64,6 +66,8 @@ function ProfileTab({ user }) {
     } catch (error) {
       console.error("Error updating user:", error)
       toast.error("Erreur lors de la mise à jour des informations")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -85,8 +89,8 @@ function ProfileTab({ user }) {
 
         <div className="flex items-center justify-between pt-6 border-t border-gray-200">
           <ResetPassword user={user} />
-          <button className="button-primary" onClick={updateUser}>
-            Enregistrer
+          <button className="button-primary disabled:opacity-60 disabled:cursor-not-allowed" onClick={updateUser} disabled={saving}>
+            {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </div>

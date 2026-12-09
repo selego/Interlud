@@ -4,4 +4,7 @@ const BREVO_TEMPLATES = {};
 // Enregistrée dans l'historique des valeurs et indiquée dans les exports.
 const MASTER_EXCEL_VERSION = 'V47';
 
-module.exports = { BREVO_TEMPLATES, MASTER_EXCEL_VERSION };
+// Collectivité de démonstration : toujours proposée en fin de liste (repérée par son nom exact).
+const DEMO_COLLECTIVITY_NAME = 'Collectivité de démonstration';
+
+module.exports = { BREVO_TEMPLATES, MASTER_EXCEL_VERSION, DEMO_COLLECTIVITY_NAME };
