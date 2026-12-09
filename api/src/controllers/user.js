@@ -114,7 +114,7 @@ const accessEmailHTML = ({ title, greetingName, paragraphs, ctaUrl, ctaLabel }) 
       ${paragraphs.map((paragraph) => `<p style="font-size: 16px; margin-bottom: 20px;">${paragraph}</p>`).join('\n      ')}
 
       <div style="text-align: center; margin: 40px 0;">
-        <a href="${ctaUrl}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
+        <a href="${escapeHtml(ctaUrl)}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
           ${ctaLabel}
         </a>
       </div>
@@ -136,6 +136,7 @@ const accessEmailHTML = ({ title, greetingName, paragraphs, ctaUrl, ctaLabel }) 
 // Mail à l'utilisateur dont la demande d'accès vient d'être approuvée ; un échec n'annule pas l'approbation
 async function sendAccessOpenedEmail(user, collectivityName) {
   try {
+    if (user.status === 'inactive') return;
     await brevo.sendEmail(
       accessEmailHTML({
         title: 'Votre accès est ouvert',
@@ -159,13 +160,15 @@ async function sendAccessOpenedEmail(user, collectivityName) {
 }
 
 // Alerte des administrateurs de la plateforme à chaque demande d'accès (ou accès immédiat) à une collectivité.
-// Jamais à l'auteur de la demande ; un échec pour un destinataire n'empêche ni les suivants ni la demande.
-async function alertPlatformAdmins(user, collectivity, { joined = false, organizationName } = {}) {
+// Jamais à l'auteur de la demande, aux comptes désactivés, ni à ceux déjà prévenus (excludeIds) ;
+// un échec pour un destinataire n'empêche ni les suivants ni la demande. Ne rejette jamais.
+async function alertPlatformAdmins(user, collectivity, { joined = false, organizationName, excludeIds = [] } = {}) {
   try {
-    const admins = await UserObject.find({ role: 'admin' });
+    const admins = await UserObject.find({ role: 'admin' }).select('name email notifications_email status');
     const who = `<strong>${escapeHtml(user.name || user.email)}</strong>${organizationName ? ` (${escapeHtml(organizationName)})` : ''}`;
     for (const admin of admins) {
-      if (String(admin._id) === String(user._id) || !admin.email || admin.notifications_email === false) continue;
+      if (String(admin._id) === String(user._id) || excludeIds.includes(String(admin._id))) continue;
+      if (!admin.email || admin.notifications_email === false || admin.status === 'inactive') continue;
       await brevo
         .sendEmail(
           accessEmailHTML({
@@ -557,13 +560,16 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
     user.set(update);
     await user.save();
 
-    // Demandes passées de « en attente » à « approuvée » : l'utilisateur est prévenu que son accès est ouvert
-    for (const entry of (user.collectivities || []).filter((c) => c?.status === 'approved' && pendingIds.includes(String(c.id)))) {
-      const collectivity = mongoose.isValidObjectId(entry.id) ? await Collectivity.findById(entry.id).catch(capture) : null;
-      await sendAccessOpenedEmail(user, collectivity?.name || entry.name);
-    }
-
     res.status(200).send({ ok: true, data: user });
+
+    // Demandes passées de « en attente » à « approuvée » : l'utilisateur est prévenu que son accès est ouvert (après la réponse)
+    const opened = (user.collectivities || []).filter((c) => c?.status === 'approved' && pendingIds.includes(String(c.id)));
+    (async () => {
+      for (const entry of opened) {
+        const collectivity = mongoose.isValidObjectId(entry.id) ? await Collectivity.findById(entry.id).catch(capture) : null;
+        await sendAccessOpenedEmail(user, collectivity?.name || entry.name);
+      }
+    })().catch(capture);
   } catch (error) {
     if (error.code === 11000) return res.status(409).send({ ok: false, code: ERROR_CODES.USER_ALREADY_REGISTERED });
     capture(error);
@@ -1042,13 +1048,19 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
       const joined = await attachCollectivityToEconomicActor(actor._id.toString(), collectivity);
       // Information des administrateurs de la collectivité (pas de mail) ; un échec n'annule pas le rattachement
       if (joined) await notifyEconomicActorJoined(user, actor, collectivity).catch(capture);
-      if (joined) await alertPlatformAdmins(user, collectivity, { joined: true, organizationName: actor.name });
-      return res.status(200).send({ ok: true, data: await UserObject.findById(user._id) });
+      res.status(200).send({ ok: true, data: await UserObject.findById(user._id) });
+      if (joined) alertPlatformAdmins(user, collectivity, { joined: true, organizationName: actor.name });
+      return;
     }
 
     if (user.collectivities?.find((c) => c.id === collectivityId)) return res.status(409).send({ ok: false, code: ERROR_CODES.ALREADY_REQUESTED });
 
+    // La demande est enregistrée avant toute notification : un échec d'envoi ne la fait pas perdre
+    user.collectivities = [...(user.collectivities || []), { id: collectivityId, name: collectivity.name, role: user.role || 'user', status: 'pending' }];
+    await user.save();
+
     const adminCollectivity = await UserObject.find({ collectivities: { $elemMatch: { id: collectivityId, role: 'admin' } } });
+    const mailedAdminIds = [];
     const redirectUrl = `${config.APP_URL}/collectivity?collectivityId=${collectivityId}`;
 
     for (const admin of adminCollectivity) {
@@ -1096,19 +1108,20 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
           </div>
         `;
 
-        await brevo.sendEmail(bodyHTML, {
-          subject: "Nouvelle demande d'accès à votre collectivité",
-          sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
-          to: [{ email: admin.email }],
-        });
+        mailedAdminIds.push(String(admin._id));
+        brevo
+          .sendEmail(bodyHTML, {
+            subject: "Nouvelle demande d'accès à votre collectivité",
+            sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+            to: [{ email: admin.email }],
+          })
+          .catch(capture);
       }
     }
 
-    user.collectivities = [...(user.collectivities || []), { id: collectivityId, name: collectivity.name, role: user.role || 'user', status: 'pending' }];
-    await user.save();
-    await alertPlatformAdmins(user, collectivity);
-
     res.status(200).send({ ok: true, data: user });
+    // Après la réponse ; les admins de la collectivité déjà prévenus ci-dessus ne reçoivent pas l'alerte en double
+    alertPlatformAdmins(user, collectivity, { excludeIds: mailedAdminIds });
   } catch (error) {
     capture(error);
     res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });

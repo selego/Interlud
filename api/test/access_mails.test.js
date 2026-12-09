@@ -26,6 +26,8 @@ let users;
 let actors;
 let emails;
 let brevoFailure;
+let brevoHang;
+let selects;
 
 const makeUser = (data) => {
   const doc = { collectivities: [], ...data };
@@ -50,19 +52,30 @@ beforeEach(() => {
   actors = [{ _id: EA_1, name: 'Transporteur & Cie', collectivities: [] }];
   emails = [];
   brevoFailure = false;
+  brevoHang = false;
+  selects = [];
 });
 
 const collectivities = [{ _id: COL_A, name: 'Territoire <A>', sharepoint_folder_id: 'folder-a' }];
 
 User.findById = async (id) => users.find((u) => u._id === String(id)) || null;
 User.findOne = async (query) => users.find((u) => u._id === String(query._id)) || null;
-User.find = async (query) => {
+const findUsers = (query) => {
   if (query.role && !query.collectivities) return users.filter((u) => u.role === query.role);
   if (query.collectivities) {
     const { id, role, status } = query.collectivities.$elemMatch;
     return users.filter((u) => u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
   }
   return users.filter((u) => u.economic_actor_id === query.economic_actor_id && (!query.role || u.role === query.role));
+};
+// Requête Mongoose simulée : attendable directement ou après .select()
+User.find = (query) => {
+  const result = Promise.resolve(findUsers(query));
+  result.select = (fields) => {
+    selects.push(fields);
+    return result;
+  };
+  return result;
 };
 User.updateMany = async (filter, update) => {
   for (const u of users.filter((x) => x.economic_actor_id === filter.economic_actor_id && x.role === filter.role)) {
@@ -84,6 +97,7 @@ EconomicActor.updateOne = async (filter, update) => {
 Notification.create = async () => {};
 microsoftGraph.duplicateExcelFile = async () => 'agg-1';
 brevo.sendEmail = async (html, options) => {
+  if (brevoHang) return new Promise(() => {});
   if (brevoFailure) throw new Error('Brevo indisponible');
   emails.push({ html, ...options });
 };
@@ -102,6 +116,8 @@ const call = async (method, path, who, body) => {
 };
 
 const userById = (id) => users.find((u) => u._id === id);
+// Les mails partent après la réponse HTTP : on laisse les envois simulés (instantanés) se terminer
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 const recipients = () => emails.map((e) => e.to[0].email).sort();
 
 // L'admin de la collectivité change le statut de la demande comme l'écran « Collectivité »
@@ -127,6 +143,7 @@ test("approbation d'une demande en attente : l'utilisateur reçoit « votre acc�
   userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
 
   const res = await setStatus('approved');
+  await settle();
 
   assert.equal(res.status, 200);
   assert.equal(userById('u-demandeur').collectivities[0].status, 'approved');
@@ -147,6 +164,7 @@ test("approbation par un admin plateforme : même mail", async () => {
   userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
 
   const res = await setStatus('approved', 'u-admin-1');
+  await settle();
 
   assert.equal(res.status, 200);
   assert.deepEqual(recipients(), ['lea@exemple.fr']);
@@ -156,6 +174,7 @@ test('rejet : aucun mail', async () => {
   userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
 
   const res = await setStatus('rejected');
+  await settle();
 
   assert.equal(res.status, 200);
   assert.equal(userById('u-demandeur').collectivities[0].status, 'rejected');
@@ -166,6 +185,7 @@ test("accès déjà approuvé et réenregistré (ex. changement de rôle) : aucu
   userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'approved' }];
 
   const res = await setStatus('approved');
+  await settle();
 
   assert.equal(res.status, 200);
   assert.equal(emails.length, 0);
@@ -185,6 +205,7 @@ test("un échec d'envoi Brevo n'empêche pas l'approbation", async () => {
 // ---------- Alerte des administrateurs de la plateforme ----------
 test('nouvelle demande : alerte aux admins plateforme, en plus du mail aux admins de la collectivité', async () => {
   const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
 
   assert.equal(res.status, 200);
   assert.equal(userById('u-demandeur').collectivities[0].status, 'pending');
@@ -200,6 +221,7 @@ test('nouvelle demande : alerte aux admins plateforme, en plus du mail aux admin
 
 test('un acteur économique qui rejoint immédiatement : alerte « nouvel inscrit » aux admins plateforme', async () => {
   const res = await call('POST', '/user/request-collectivity-access', 'u-ae', { collectivityId: COL_A });
+  await settle();
 
   assert.equal(res.status, 200);
   assert.deepEqual(recipients(), ['admin1@exemple.fr', 'admin3@exemple.fr']);
@@ -215,4 +237,81 @@ test("un échec d'envoi Brevo n'empêche pas la demande d'accès de l'acteur éc
 
   assert.equal(res.status, 200);
   assert.equal(userById('u-ae').collectivities[0].status, 'approved');
+});
+
+// ---------- Robustesse et destinataires ----------
+test("un échec d'envoi Brevo n'empêche pas la demande d'accès d'un utilisateur standard", async () => {
+  brevoFailure = true;
+
+  const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(userById('u-demandeur').collectivities[0].status, 'pending');
+});
+
+test("un admin plateforme qui est aussi admin de la collectivité ne reçoit qu'un mail par demande", async () => {
+  userById('u-admin-1').collectivities = [{ id: COL_A, role: 'admin', status: 'approved' }];
+
+  const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(recipients(), ['admin-col@exemple.fr', 'admin1@exemple.fr', 'admin3@exemple.fr']);
+  const toAdmin1 = emails.filter((e) => e.to[0].email === 'admin1@exemple.fr');
+  assert.equal(toAdmin1.length, 1);
+  assert.equal(toAdmin1[0].subject, "Nouvelle demande d'accès à votre collectivité");
+});
+
+test("les admins plateforme désactivés ne sont pas alertés, et seuls les champs utiles sont chargés", async () => {
+  userById('u-admin-1').status = 'inactive';
+
+  const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
+
+  assert.equal(res.status, 200);
+  assert.deepEqual(recipients(), ['admin-col@exemple.fr', 'admin3@exemple.fr']);
+  assert.deepEqual(selects, ['name email notifications_email status']);
+});
+
+test("approbation d'un compte désactivé : pas de mail « accès ouvert »", async () => {
+  userById('u-demandeur').status = 'inactive';
+  userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
+
+  const res = await setStatus('approved');
+  await settle();
+
+  assert.equal(res.status, 200);
+  assert.equal(emails.length, 0);
+});
+
+test("les envois ne retardent pas la réponse HTTP (Brevo qui ne répond pas)", async () => {
+  brevoHang = true;
+  const timeout = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error('réponse retardée par les envois')), ms));
+
+  userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
+  const approval = await Promise.race([setStatus('approved'), timeout(1000)]);
+  assert.equal(approval.status, 200);
+
+  userById('u-demandeur').collectivities = [];
+  const request = await Promise.race([call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A }), timeout(1000)]);
+  assert.equal(request.status, 200);
+  assert.equal(userById('u-demandeur').collectivities[0].status, 'pending');
+
+  const joined = await Promise.race([call('POST', '/user/request-collectivity-access', 'u-ae', { collectivityId: COL_A }), timeout(1000)]);
+  assert.equal(joined.status, 200);
+});
+
+test("l'adresse du bouton est échappée dans le HTML", async () => {
+  const previous = config.APP_URL;
+  config.APP_URL = 'https://app.exemple.fr/?a=1&b="2"';
+  try {
+    userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
+    await setStatus('approved');
+    await settle();
+    assert.ok(emails[0].html.includes('href="https://app.exemple.fr/?a=1&amp;b=&quot;2&quot;"'));
+  } finally {
+    config.APP_URL = previous;
+  }
 });
