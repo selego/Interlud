@@ -117,7 +117,7 @@ const buildEmissionChart = (em, sheetsWithExpost) => {
 
 
 export default function Home() {
-  const { user, collectivity, isCollectivityLoading } = useStore()
+  const { user, collectivity, economicActor, isCollectivityLoading } = useStore()
   const navigate = useNavigate()
   const [activeIndicator, setActiveIndicator] = useState("GES")
   const [data, setData] = useState(null)
@@ -220,7 +220,10 @@ export default function Home() {
         {/* Header */}
         <div className="mb-5">
           <h1 className="text-font-primary text-4xl">
-            Tableau de bord <span className="font-bold text-primary-green">{collectivity.name}</span>
+            Tableau de bord{" "}
+            <span className="font-bold text-primary-green">
+              {user?.role === "economic_actor" && economicActor?.name ? `${economicActor.name}, ${collectivity.name}` : collectivity.name}
+            </span>
           </h1>
         </div>
 
