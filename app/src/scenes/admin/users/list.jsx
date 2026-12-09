@@ -4,18 +4,7 @@ import Modal from "@/components/modal"
 import api from "@/services/api"
 import toast from "react-hot-toast"
 import { SkeletonRows } from "@/components/Skeleton"
-
-const ROLE_LABELS = {
-  admin: "Administrateur",
-  user: "Utilisateur",
-  economic_actor: "Acteur économique"
-}
-
-const STATUS_LABELS = {
-  pending: "En attente",
-  approved: "Approuvé",
-  rejected: "Rejeté"
-}
+import { RoleBadge, StatusBadge } from "@/components/UserBadges"
 
 export default function List() {
   const navigate = useNavigate()
@@ -69,7 +58,7 @@ export default function List() {
               <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{user.economic_actor_name || "-"}</td>
               <td className="px-6 py-4 text-sm text-gray-600">
-                {ROLE_LABELS[user.role]}
+                <RoleBadge role={user.role} />
               </td>
               <td className="px-6 py-4 text-sm text-gray-600">
                 {user.collectivities?.length > 0 ? (
@@ -87,7 +76,9 @@ export default function List() {
                 {user.collectivities?.length > 0 ? (
                   <div className="flex flex-col gap-1">
                     {user.collectivities.map((c, i) => (
-                      <span key={i}>{STATUS_LABELS[c.status] || STATUS_LABELS.rejected}</span>
+                      <div key={i}>
+                        <StatusBadge status={c.status} />
+                      </div>
                     ))}
                   </div>
                 ) : (
