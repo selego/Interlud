@@ -1071,7 +1071,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
           user_name: admin.name,
           user_email: admin.email,
           redirect: redirectUrl,
-        });
+        }).catch(capture); // la demande est déjà enregistrée : un échec ici ne doit pas renvoyer d'erreur
       }
 
       if (admin.notifications_email !== false) {
