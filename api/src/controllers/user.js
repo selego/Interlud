@@ -662,7 +662,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à l'organisation <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+              Vous avez été ajouté à l'organisation <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -671,19 +671,19 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             </div>
             <p style="font-size: 16px; margin-bottom: 0;">
               Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
             </p>
           </div>
           <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
             <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
             </p>
           </div>
         </div>
       `;
 
         await brevo.sendEmail(addedBodyHTML, {
-          subject: `Vous avez été ajouté à ${obj.economic_actor.name} sur InTerLUD+`,
+          subject: `Vous avez été ajouté à ${obj.economic_actor.name} sur Evalud`,
           sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
           to: [{ email: exist.email }],
         });
@@ -789,7 +789,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à la collectivité <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+              Vous avez été ajouté à la collectivité <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -798,19 +798,19 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             </div>
             <p style="font-size: 16px; margin-bottom: 0;">
               Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
             </p>
           </div>
           <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
             <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
             </p>
           </div>
         </div>
       `;
 
       await brevo.sendEmail(addedBodyHTML, {
-        subject: `Vous avez été ajouté à ${obj.collectivity.name} sur InTerLUD+`,
+        subject: `Vous avez été ajouté à ${obj.collectivity.name} sur Evalud`,
         sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
         to: [{ email: exist.email }],
       });
@@ -1088,7 +1088,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
               <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${escapeHtml(admin.name)},</p>
 
               <p style="font-size: 16px; margin-bottom: 20px;">
-                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
               </p>
 
               <div style="text-align: center; margin: 40px 0;">
@@ -1099,13 +1099,13 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
 
               <p style="font-size: 16px; margin-bottom: 0;">
                 Cordialement,<br>
-                <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+                <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
               </p>
             </div>
 
             <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
               <p style="font-size: 12px; color: #768776; margin: 0;">
-                © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+                © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
               </p>
             </div>
           </div>
