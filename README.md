@@ -156,6 +156,8 @@ SECRET=change_me
 
 # Emails (Brevo)
 BREVO_KEY=
+# Destinataires du formulaire de contact, séparés par des virgules
+CONTACT_RECIPIENTS=
 
 # Monitoring (production)
 SENTRY_DSN=

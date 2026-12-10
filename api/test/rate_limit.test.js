@@ -2,6 +2,7 @@
 // Tests de la limitation des tentatives sur les routes publiques d'authentification (audit SEC-06).
 // Lancer : npm test (aucune connexion MongoDB nécessaire, les modèles sont simulés en mémoire, aucun e-mail envoyé).
 process.env.SECRET = 'test-secret';
+process.env.CONTACT_RECIPIENTS = 'contact@example.com';
 
 const { test, describe, before, after } = require('node:test');
 const assert = require('node:assert/strict');

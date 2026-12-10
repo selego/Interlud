@@ -348,7 +348,7 @@ CRUD (`GET /:id`, `POST /search`, `POST /`, `PUT /:id`, `DELETE /:id`), 👤🛡
 
 | Méth. | Route | Auth | Description |
 |-------|-------|------|-------------|
-| POST | `/` | 🔓 | Formulaire de contact (`name`, `email`, `subject`, `message`) : envoie un email via Brevo au destinataire codé en dur `CONTACT_RECIPIENT`, avec `replyTo` sur l'expéditeur |
+| POST | `/` | 🔓 | Formulaire de contact (`name`, `email`, `subject`, `message`) : envoie un email via Brevo aux destinataires de la variable d'environnement `CONTACT_RECIPIENTS`, avec `replyTo` sur l'expéditeur |
 
 ### `/dashboard`, `/log`, `/user_action_right`, `/notification`
 
