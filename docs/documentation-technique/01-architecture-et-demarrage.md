@@ -117,6 +117,7 @@ Les variables d'environnement sont exportées depuis ce fichier. Exception : les
 | `APP_URL` | String | `http://localhost:3000` |
 | `SENTRY_DSN` | String | — |
 | `BREVO_KEY` | String | — |
+| `ADMIN_ALERT_RECIPIENTS` | String (liste) | — (tous les admins de la plateforme) |
 | `JOPTIMIZ_URL` | String | `https://account.joptimiz.preprod.allohouston.fr` (préprod) |
 | `JOPTIMIZ_CLIENT_ID` | String | `evalud` |
 | `JOPTIMIZ_CLIENT_SECRET` | String | — |
@@ -138,6 +139,7 @@ Les variables d'environnement sont exportées depuis ce fichier. Exception : les
 | `SENTRY_DSN` | Non | DSN Sentry |
 | `BREVO_KEY` | Non | Clé API Brevo (emails, contact) |
 | `CONTACT_RECIPIENTS` | **Oui** (formulaire de contact) | Destinataires du formulaire « Contactez-nous », séparés par des virgules |
+| `ADMIN_ALERT_RECIPIENTS` | Non | Destinataires des alertes « nouvelle demande d'accès » et « nouvel inscrit », séparés par des virgules. Si vide : tous les admins de la plateforme |
 | `TENANT_ID` / `CLIENT_ID` / `CLIENT_SECRET` | Non* | Azure AD / App (Graph) — lus directement dans `microsoftGraph.js` |
 | `JOPTIMIZ_URL` | Non | URL du serveur OAuth Joptimiz (défaut préprod ; prod : `https://login.joptimiz.green`) |
 | `JOPTIMIZ_CLIENT_ID` | Non | Identifiant client OAuth (défaut `evalud`) |

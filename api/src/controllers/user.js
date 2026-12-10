@@ -160,15 +160,30 @@ async function sendAccessOpenedEmail(user, collectivityName) {
 }
 
 // Alerte des administrateurs de la plateforme à chaque demande d'accès (ou accès immédiat) à une collectivité.
-// Jamais à l'auteur de la demande, aux comptes désactivés, ni à ceux déjà prévenus (excludeIds) ;
+// Si ADMIN_ALERT_RECIPIENTS est défini, l'alerte part uniquement à ces adresses (plus aux admins).
+// Jamais à l'auteur de la demande, aux comptes désactivés, ni à ceux déjà prévenus (excludeIds / excludeEmails) ;
 // un échec pour un destinataire n'empêche ni les suivants ni la demande. Ne rejette jamais.
-async function alertPlatformAdmins(user, collectivity, { joined = false, organizationName, excludeIds = [] } = {}) {
+async function alertPlatformAdmins(user, collectivity, { joined = false, organizationName, excludeIds = [], excludeEmails = [] } = {}) {
   try {
-    const admins = await UserObject.find({ role: 'admin' }).select('name email notifications_email status');
     const who = `<strong>${escapeHtml(user.name || user.email)}</strong>${organizationName ? ` (${escapeHtml(organizationName)})` : ''}`;
-    for (const admin of admins) {
-      if (String(admin._id) === String(user._id) || excludeIds.includes(String(admin._id))) continue;
-      if (!admin.email || admin.notifications_email === false || admin.status === 'inactive') continue;
+    let recipients;
+    if (config.ADMIN_ALERT_RECIPIENTS.length) {
+      // Liste fixe (config) à la place des admins : jamais à l'auteur ni à une adresse déjà prévenue, une alerte par adresse
+      const seen = [user.email, ...excludeEmails].filter(Boolean).map((email) => email.toLowerCase());
+      recipients = [];
+      for (const email of config.ADMIN_ALERT_RECIPIENTS) {
+        if (seen.includes(email.toLowerCase())) continue;
+        seen.push(email.toLowerCase());
+        recipients.push({ email });
+      }
+    } else {
+      const admins = await UserObject.find({ role: 'admin' }).select('name email notifications_email status');
+      recipients = admins.filter((admin) => {
+        if (String(admin._id) === String(user._id) || excludeIds.includes(String(admin._id))) return false;
+        return admin.email && admin.notifications_email !== false && admin.status !== 'inactive';
+      });
+    }
+    for (const admin of recipients) {
       await brevo
         .sendEmail(
           accessEmailHTML({
@@ -1064,6 +1079,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
       return [];
     });
     const mailedAdminIds = [];
+    const mailedAdminEmails = [];
     const redirectUrl = `${config.APP_URL}/collectivity?collectivityId=${collectivityId}`;
 
     for (const admin of adminCollectivity) {
@@ -1112,6 +1128,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
         `;
 
         mailedAdminIds.push(String(admin._id));
+        mailedAdminEmails.push(admin.email);
         brevo
           .sendEmail(bodyHTML, {
             subject: "Nouvelle demande d'accès à votre collectivité",
@@ -1124,7 +1141,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
 
     res.status(200).send({ ok: true, data: user });
     // Après la réponse ; les admins de la collectivité déjà prévenus ci-dessus ne reçoivent pas l'alerte en double
-    alertPlatformAdmins(user, collectivity, { excludeIds: mailedAdminIds });
+    alertPlatformAdmins(user, collectivity, { excludeIds: mailedAdminIds, excludeEmails: mailedAdminEmails });
   } catch (error) {
     capture(error);
     res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });

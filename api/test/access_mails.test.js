@@ -54,6 +54,7 @@ beforeEach(() => {
   brevoFailure = false;
   brevoHang = false;
   selects = [];
+  config.ADMIN_ALERT_RECIPIENTS = [];
 });
 
 const collectivities = [{ _id: COL_A, name: 'Territoire <A>', sharepoint_folder_id: 'folder-a' }];
@@ -314,4 +315,40 @@ test("l'adresse du bouton est échappée dans le HTML", async () => {
   } finally {
     config.APP_URL = previous;
   }
+});
+
+test("ADMIN_ALERT_RECIPIENTS défini : l'alerte part uniquement à cette liste, plus aux admins", async () => {
+  config.ADMIN_ALERT_RECIPIENTS = ['gt1@exemple.fr', 'gt2@exemple.fr'];
+
+  await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
+  // Le mail existant aux admins de la collectivité est inchangé ; l'alerte ne va plus à admin1 ni admin3
+  assert.deepEqual(recipients(), ['admin-col@exemple.fr', 'gt1@exemple.fr', 'gt2@exemple.fr']);
+  const alert = emails.find((e) => e.to[0].email === 'gt1@exemple.fr');
+  assert.equal(alert.subject, "Nouvelle demande d'accès à Territoire <A> (Evalud)");
+  assert.ok(alert.html.includes('Bonjour,</p>'));
+
+  emails = [];
+  await call('POST', '/user/request-collectivity-access', 'u-ae', { collectivityId: COL_A });
+  await settle();
+  assert.deepEqual(recipients(), ['gt1@exemple.fr', 'gt2@exemple.fr']);
+});
+
+test("ADMIN_ALERT_RECIPIENTS : pas d'alerte à l'auteur, ni à un admin de collectivité déjà prévenu, ni en double", async () => {
+  config.ADMIN_ALERT_RECIPIENTS = ['ADMIN-COL@exemple.fr', 'lea@exemple.fr', 'gt1@exemple.fr', 'GT1@exemple.fr'];
+
+  await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
+  await settle();
+  assert.deepEqual(recipients(), ['admin-col@exemple.fr', 'gt1@exemple.fr']);
+});
+
+test('ADMIN_ALERT_RECIPIENTS : liste séparée par virgules ou points-virgules, espaces ignorés', () => {
+  const saved = process.env.ADMIN_ALERT_RECIPIENTS;
+  process.env.ADMIN_ALERT_RECIPIENTS = ' a@exemple.fr, b@exemple.fr ;, c@exemple.fr ';
+  delete require.cache[require.resolve('../src/config')];
+  const fresh = require('../src/config');
+  assert.deepEqual(fresh.ADMIN_ALERT_RECIPIENTS, ['a@exemple.fr', 'b@exemple.fr', 'c@exemple.fr']);
+  if (saved === undefined) delete process.env.ADMIN_ALERT_RECIPIENTS;
+  else process.env.ADMIN_ALERT_RECIPIENTS = saved;
+  delete require.cache[require.resolve('../src/config')];
 });

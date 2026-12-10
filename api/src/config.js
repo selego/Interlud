@@ -12,6 +12,11 @@ const CONTACT_RECIPIENTS = (process.env.CONTACT_RECIPIENTS || '')
   .split(/[,;]/)
   .map((email) => email.trim())
   .filter(Boolean);
+// Destinataires des alertes « nouvelle demande d'accès » / « nouvel inscrit » : si défini, remplace l'envoi à tous les admins de la plateforme
+const ADMIN_ALERT_RECIPIENTS = (process.env.ADMIN_ALERT_RECIPIENTS || '')
+  .split(/[,;]/)
+  .map((email) => email.trim())
+  .filter(Boolean);
 
 // SSO Joptimiz (OAuth 2.0) — préprod par défaut, prod : JOPTIMIZ_URL=https://login.joptimiz.green
 const JOPTIMIZ_URL = process.env.JOPTIMIZ_URL || 'https://account.joptimiz.preprod.allohouston.fr';
@@ -28,6 +33,7 @@ const CONFIG = {
   SENTRY_DSN,
   BREVO_KEY,
   CONTACT_RECIPIENTS,
+  ADMIN_ALERT_RECIPIENTS,
   JOPTIMIZ_URL,
   JOPTIMIZ_CLIENT_ID,
   JOPTIMIZ_CLIENT_SECRET,

@@ -25,6 +25,7 @@ Health check : `GET /` → `{ name: "api", environment, last_deployed_at }`.
 | `SECRET` | Clé de signature JWT |
 | `BREVO_KEY` | Emails transactionnels (invitations, reset, contact) |
 | `CONTACT_RECIPIENTS` | Destinataires du formulaire de contact, séparés par des virgules |
+| `ADMIN_ALERT_RECIPIENTS` | Destinataires des alertes de demande d'accès et d'inscription, séparés par des virgules (sinon : tous les admins de la plateforme) |
 | `SENTRY_DSN` | Monitoring (production) |
 | `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET` | Azure AD : synchro Excel / SharePoint via Microsoft Graph |
 | `JOPTIMIZ_URL`, `JOPTIMIZ_CLIENT_ID`, `JOPTIMIZ_CLIENT_SECRET`, `JOPTIMIZ_REDIRECT_URI` | SSO Joptimiz (OAuth 2.0) |
