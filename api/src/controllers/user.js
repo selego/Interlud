@@ -410,7 +410,7 @@ router.post('/forgot_password', async (req, res) => {
         <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Réinitialisation de votre mot de passe</h1>
       </div>
       <div style="padding: 40px 30px; background: #F9FFFC;">
-        <p style="margin: 0 0 16px;">Bonjour ${obj.name},</p>
+        <p style="margin: 0 0 16px;">Bonjour ${escapeHtml(obj.name)},</p>
         <p style="margin: 0 0 16px;">Vous avez demandé la réinitialisation de votre mot de passe. Cliquez sur le bouton ci-dessous pour en définir un nouveau :</p>
         <div style="text-align: center; margin: 32px 0;">
           <a href="${config.APP_URL}/auth/reset?token=${token}" style="display: inline-block; background-color: #2DAC6A; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 30px;">Réinitialiser mon mot de passe</a>
@@ -419,7 +419,7 @@ router.post('/forgot_password', async (req, res) => {
         <p style="margin: 0; font-size: 14px; color: #768776;">Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.</p>
       </div>
       <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 12px 12px;">
-        <p style="font-size: 12px; color: #768776; margin: 0;">© ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial</p>
+        <p style="font-size: 12px; color: #768776; margin: 0;">© ${new Date().getFullYear()} Evalud - Programme InTerLUD+</p>
       </div>
     </div>`,
       {
@@ -674,9 +674,9 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle organisation</h1>
           </div>
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
+            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à l'organisation <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+              Vous avez été ajouté à l'organisation <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -685,19 +685,19 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             </div>
             <p style="font-size: 16px; margin-bottom: 0;">
               Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
             </p>
           </div>
           <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
             <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
             </p>
           </div>
         </div>
       `;
 
         await brevo.sendEmail(addedBodyHTML, {
-          subject: `Vous avez été ajouté à ${obj.economic_actor.name} sur InTerLUD+`,
+          subject: `Vous avez été ajouté à ${obj.economic_actor.name} sur Evalud`,
           sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
           to: [{ email: exist.email }],
         });
@@ -739,7 +739,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
 
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>EVALUD</strong>.
+              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
             </p>
 
             <p style="font-size: 16px; margin-bottom: 30px;">
@@ -801,9 +801,9 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle collectivité</h1>
           </div>
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
+            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à la collectivité <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+              Vous avez été ajouté à la collectivité <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -812,19 +812,19 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             </div>
             <p style="font-size: 16px; margin-bottom: 0;">
               Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
             </p>
           </div>
           <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
             <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
             </p>
           </div>
         </div>
       `;
 
       await brevo.sendEmail(addedBodyHTML, {
-        subject: `Vous avez été ajouté à ${obj.collectivity.name} sur InTerLUD+`,
+        subject: `Vous avez été ajouté à ${obj.collectivity.name} sur Evalud`,
         sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
         to: [{ email: exist.email }],
       });
@@ -865,7 +865,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
 
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>EVALUD</strong>.
+              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
             </p>
             
             <p style="font-size: 16px; margin-bottom: 30px;">
@@ -1103,7 +1103,7 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
               <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${escapeHtml(admin.name)},</p>
 
               <p style="font-size: 16px; margin-bottom: 20px;">
-                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>InTerLUD+</strong>.
+                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
               </p>
 
               <div style="text-align: center; margin: 40px 0;">
@@ -1114,13 +1114,13 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
 
               <p style="font-size: 16px; margin-bottom: 0;">
                 Cordialement,<br>
-                <strong style="color: #2DAC6A;">L'équipe InTerLUD+</strong>
+                <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
               </p>
             </div>
 
             <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
               <p style="font-size: 12px; color: #768776; margin: 0;">
-                © ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial
+                © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
               </p>
             </div>
           </div>

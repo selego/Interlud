@@ -313,6 +313,21 @@ describe('POST /user/invite', () => {
     assert.doesNotMatch(added.html, /acteur économique/i);
   });
 
+  test("mail « ajouté à la collectivité » : nom du destinataire et de la collectivité échappés", async () => {
+    const previous = collectivityDocs[COL_A].name;
+    collectivityDocs[COL_A].name = 'Agglo <b>A</b>';
+    all.push(makeUser('html-existant', { name: '<i>Jo</i>', role: 'user' }));
+    try {
+      assert.equal((await invite('adminA', { email: 'html-existant@test.fr', collectivity: { _id: COL_A } })).status, 200);
+      const added = sentEmails.at(-1);
+      assert.match(added.html, /Bonjour &lt;i&gt;Jo&lt;\/i&gt;,/);
+      assert.match(added.html, /<strong>Agglo &lt;b&gt;A&lt;\/b&gt;<\/strong>/);
+      assert.doesNotMatch(added.html, /<i>Jo<\/i>|<b>A<\/b>/);
+    } finally {
+      collectivityDocs[COL_A].name = previous;
+    }
+  });
+
   test("un membre d'acteur économique ne rattache pas un agent de collectivité existant", async () => {
     assert.equal((await invite('ae', { email: 'member@test.fr', economic_actor: { _id: EA_1 } })).status, 403);
     assert.equal(users.member.role, 'user');
