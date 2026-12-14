@@ -411,7 +411,7 @@ router.post('/forgot_password', async (req, res) => {
         <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Réinitialisation de votre mot de passe</h1>
       </div>
       <div style="padding: 40px 30px; background: #F9FFFC;">
-        <p style="margin: 0 0 16px;">Bonjour ${obj.name},</p>
+        <p style="margin: 0 0 16px;">Bonjour ${escapeHtml(obj.name)},</p>
         <p style="margin: 0 0 16px;">Vous avez demandé la réinitialisation de votre mot de passe. Cliquez sur le bouton ci-dessous pour en définir un nouveau :</p>
         <div style="text-align: center; margin: 32px 0;">
           <a href="${config.APP_URL}/auth/reset?token=${token}" style="display: inline-block; background-color: #2DAC6A; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 30px;">Réinitialiser mon mot de passe</a>
