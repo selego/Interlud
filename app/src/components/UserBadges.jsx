@@ -11,7 +11,10 @@ const ROLE_COLORS = {
   economic_actor: "bg-green-100 text-green-800"
 }
 
-export const RoleBadge = ({ role = "user" }) => <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ROLE_COLORS[role]}`}>{ROLE_LABELS[role]}</span>
+// platform : rôle global du compte (« Super admin »), sinon rôle dans une collectivité (« Administrateur »)
+export const RoleBadge = ({ role = "user", platform = false }) => (
+  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ROLE_COLORS[role]}`}>{platform && role === "admin" ? "Super admin" : ROLE_LABELS[role]}</span>
+)
 
 // Tout statut autre que « approved » ou « pending » s'affiche « Rejeté »
 export const StatusBadge = ({ status }) => (

@@ -162,7 +162,7 @@ function UserInfoTab({ user, setUser }) {
             value={user.role}
             onChange={(value) => setUser({ ...user, role: value })}
             options={[
-              { value: "admin", label: "Administrateur" },
+              { value: "admin", label: "Super admin" },
               { value: "user", label: "Utilisateur" },
               { value: "economic_actor", label: "Acteur économique" }
             ]}
@@ -568,7 +568,7 @@ function UserActionRightsSection({ user }) {
       <div className="card-shadow">
         <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-400">
           <FiShield className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-sm text-gray-600">Cet utilisateur est administrateur global. Tous les droits d'action sont accordés</p>
+          <p className="mt-2 text-sm text-gray-600">Cet utilisateur est super admin. Tous les droits d'action sont accordés</p>
         </div>
       </div>
     )
@@ -835,7 +835,7 @@ function UserCollectivitiesTab({ user, setUser }) {
       <div className="card-shadow">
         <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
           <FiShield className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-sm text-gray-600">Cet utilisateur est administrateur global. Il a accès à toutes les collectivités en rôle admin</p>
+          <p className="mt-2 text-sm text-gray-600">Cet utilisateur est super admin et dispose de tous les droits dans chaque collectivité.</p>
         </div>
       </div>
     )

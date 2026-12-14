@@ -95,7 +95,7 @@ const Invite = () => {
               </div>
               <h3 className="text-lg font-medium text-gray-900 mb-2">Lien d'invitation invalide</h3>
               <p className="text-sm text-gray-600">Le lien d'invitation que vous avez utilisé n'est pas valide ou a expiré.</p>
-              <p className="text-sm text-gray-600 mt-2">Veuillez contacter l'administrateur pour obtenir un nouveau lien.</p>
+              <p className="text-sm text-gray-600 mt-2">Contactez la personne qui vous a invité pour obtenir un nouveau lien.</p>
             </div>
 
             <div className="text-center pt-4">

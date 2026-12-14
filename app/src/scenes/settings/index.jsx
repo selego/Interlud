@@ -167,7 +167,7 @@ function RightsTab({ user }) {
       <div className="card-shadow">
         <div className="text-center py-12 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
           <FiShield className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-sm text-gray-600">Vous êtes administrateur global. Tous les droits d'action sont accordés</p>
+          <p className="mt-2 text-sm text-gray-600">Vous êtes super admin. Tous les droits d'action sont accordés</p>
         </div>
       </div>
     )
