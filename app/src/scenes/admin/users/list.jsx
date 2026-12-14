@@ -58,7 +58,7 @@ export default function List() {
               <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
               <td className="px-6 py-4 text-sm text-gray-600">{user.economic_actor_name || "-"}</td>
               <td className="px-6 py-4 text-sm text-gray-600">
-                <RoleBadge role={user.role} />
+                <RoleBadge role={user.role} platform />
               </td>
               <td className="px-6 py-4 text-sm text-gray-600">
                 {user.collectivities?.length > 0 ? (
@@ -168,7 +168,7 @@ const AddUserModal = ({ isOpen, onClose }) => {
               }`}
               onClick={() => setAccountType("admin")}
             >
-              Admin
+              Super admin
             </button>
             <button
               type="button"

@@ -549,7 +549,7 @@ Le contrôle d'accès s'articule sur quatre niveaux.
 |------|-------|
 | `user` | Données de ses collectivités approuvées uniquement |
 | `economic_actor` | Données de son entité (actions économiques) uniquement |
-| `admin` | Accès total, toutes collectivités, endpoints admin |
+| `admin` (« super admin ») | Accès total, toutes collectivités, endpoints admin |
 
 **2. Rôle dans une collectivité (`user.collectivities[].role`)**
 
@@ -568,7 +568,7 @@ Le contrôle d'accès s'articule sur quatre niveaux.
 
 **4. Droits par action (`UserActionRight`)** — niveau le plus granulaire. `can_read: true` → peut voir l'action ; `can_write: true` → peut modifier (implique `can_read`). Un utilisateur sans droit sur une action ne la voit pas.
 
-> Les administrateurs globaux ne sont pas soumis aux droits par action.
+> Les super admins ne sont pas soumis aux droits par action.
 
 **Stratégies Passport dans les routes** :
 

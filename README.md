@@ -158,7 +158,7 @@ SECRET=change_me
 BREVO_KEY=
 # Destinataires du formulaire de contact, séparés par des virgules
 CONTACT_RECIPIENTS=
-# Destinataires des alertes de demande d'accès et d'inscription (sinon : tous les admins de la plateforme)
+# Destinataires des alertes de demande d'accès et d'inscription (sinon : tous les super admins)
 ADMIN_ALERT_RECIPIENTS=
 
 # Monitoring (production)
