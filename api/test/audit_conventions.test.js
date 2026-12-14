@@ -13,16 +13,21 @@ const listJs = (dir) =>
     return entry.name.endsWith('.js') ? [full] : [];
   });
 
-const sources = listJs(path.join(__dirname, '..', 'src')).map((file) => ({ file, code: fs.readFileSync(file, 'utf8') }));
+// Commentaires retirés, pour ne viser que le code (les scripts hors ligne de api/script ne sont pas concernés)
+const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+const sources = listJs(path.join(__dirname, '..', 'src')).map((file) => ({ file, code: stripComments(fs.readFileSync(file, 'utf8')) }));
 
 test('QUAL-01 : aucune requête Mongoose en .lean() ou .select() dans api/src', () => {
-  const hits = sources.filter(({ code }) => /\.lean\(\)|\.select\(/.test(code)).map(({ file }) => path.relative(path.join(__dirname, '..'), file));
+  const hits = sources.filter(({ code }) => /\.\s*(lean|select)\s*\(/.test(code)).map(({ file }) => path.relative(path.join(__dirname, '..'), file));
   assert.deepEqual(hits, []);
 });
 
 test('SEC-13 : le cookie de session ne porte plus d’option « origin » factice', () => {
   const userController = sources.find(({ file }) => file.endsWith(path.join('controllers', 'user.js')));
   assert.ok(userController);
-  assert.doesNotMatch(userController.code, /YOUR PROD URL/);
-  assert.doesNotMatch(userController.code, /\borigin:\s*['"]/);
+  const start = userController.code.indexOf('const cookieOptions');
+  assert.ok(start >= 0);
+  const cookieOptions = userController.code.slice(start, userController.code.indexOf('\n};', start));
+  assert.doesNotMatch(cookieOptions, /YOUR PROD URL/);
+  assert.doesNotMatch(cookieOptions, /\borigin\s*:/);
 });
