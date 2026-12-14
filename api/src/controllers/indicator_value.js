@@ -32,7 +32,7 @@ const updateOnboardingStatus = async (action) => {
     const ownerFilter = { owner: action.owner };
     if (action.owner === 'economic_actor' && action.economic_actor_id) ownerFilter.economic_actor_id = action.economic_actor_id;
 
-    const allIVs = await IndicatorValue.find({ action_id: action._id, indicator_excel_id: { $nin: HIDDEN_IDS }, ...ownerFilter }).lean();
+    const allIVs = await IndicatorValue.find({ action_id: action._id, indicator_excel_id: { $nin: HIDDEN_IDS }, ...ownerFilter });
 
     const condExcelIds = new Set();
     for (const iv of allIVs) collectConditionExcelIds(iv.display_condition, condExcelIds);

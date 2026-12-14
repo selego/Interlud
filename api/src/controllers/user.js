@@ -177,7 +177,7 @@ async function alertPlatformAdmins(user, collectivity, { joined = false, organiz
         recipients.push({ email });
       }
     } else {
-      const admins = await UserObject.find({ role: 'admin' }).select('name email notifications_email status');
+      const admins = await UserObject.find({ role: 'admin' });
       recipients = admins.filter((admin) => {
         if (String(admin._id) === String(user._id) || excludeIds.includes(String(admin._id))) return false;
         return admin.email && admin.notifications_email !== false && admin.status !== 'inactive';
@@ -219,7 +219,6 @@ const cookieOptions = () => {
       maxAge: COOKIE_MAX_AGE,
       httpOnly: true,
       secure: true,
-      origin: 'YOUR PROD URL',
       sameSite: 'lax',
     };
   }
