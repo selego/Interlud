@@ -124,7 +124,7 @@ describe('POST /contact', () => {
     assert.ok(!html.includes('<img'));
     assert.ok(!html.includes('<i>Objet</i>'));
     // L'objet d'un mail est du texte brut : il n'est pas échappé en HTML
-    assert.equal(options.subject, '[InTerLUD+ Contact] <i>Objet</i>');
+    assert.equal(options.subject, '[Evalud Contact] <i>Objet</i>');
   });
 
   test('champ manquant : 400 sans envoi', async () => {

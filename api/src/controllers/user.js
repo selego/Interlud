@@ -420,7 +420,7 @@ router.post('/forgot_password', async (req, res) => {
         <p style="margin: 0; font-size: 14px; color: #768776;">Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.</p>
       </div>
       <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 12px 12px;">
-        <p style="font-size: 12px; color: #768776; margin: 0;">© ${new Date().getFullYear()} InTerLUD+ - Plateforme de pilotage territorial</p>
+        <p style="font-size: 12px; color: #768776; margin: 0;">© ${new Date().getFullYear()} Evalud - Programme InTerLUD+</p>
       </div>
     </div>`,
       {
@@ -675,9 +675,9 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle organisation</h1>
           </div>
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
+            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à l'organisation <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>Evalud</strong>.
+              Vous avez été ajouté à l'organisation <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -740,7 +740,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
 
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${obj.economic_actor.name}</strong> sur la plateforme <strong>EVALUD</strong>.
+              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
             </p>
 
             <p style="font-size: 16px; margin-bottom: 30px;">
@@ -802,9 +802,9 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle collectivité</h1>
           </div>
           <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${exist.name}` : ''},</p>
+            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à la collectivité <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>Evalud</strong>.
+              Vous avez été ajouté à la collectivité <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
             </p>
             <div style="text-align: center; margin: 40px 0;">
               <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
@@ -866,7 +866,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
             <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
 
             <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${obj.collectivity.name}</strong> sur la plateforme <strong>EVALUD</strong>.
+              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
             </p>
             
             <p style="font-size: 16px; margin-bottom: 30px;">
