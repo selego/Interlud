@@ -265,7 +265,7 @@ test("un admin plateforme qui est aussi admin de la collectivité ne reçoit qu'
   assert.equal(toAdmin1[0].subject, "Nouvelle demande d'accès à votre collectivité");
 });
 
-test("les admins plateforme désactivés ne sont pas alertés, et seuls les champs utiles sont chargés", async () => {
+test("les admins plateforme désactivés ne sont pas alertés (documents complets, sans .select(), QUAL-01)", async () => {
   userById('u-admin-1').status = 'inactive';
 
   const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_A });
@@ -273,7 +273,7 @@ test("les admins plateforme désactivés ne sont pas alertés, et seuls les cham
 
   assert.equal(res.status, 200);
   assert.deepEqual(recipients(), ['admin-col@exemple.fr', 'admin3@exemple.fr']);
-  assert.deepEqual(selects, ['name email notifications_email status']);
+  assert.deepEqual(selects, []);
 });
 
 test("approbation d'un compte désactivé : pas de mail « accès ouvert »", async () => {
