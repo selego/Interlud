@@ -213,7 +213,7 @@ export default function Header() {
     ? [
         user.role === "admin" && {
           iconId: "fr-icon-settings-5-line",
-          text: "Gestion super admin",
+          text: "Espace super admin",
           menuItems: [
             {
               linkProps: { to: "/admin/suivi" },
