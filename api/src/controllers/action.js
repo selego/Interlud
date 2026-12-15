@@ -4,7 +4,7 @@ const passport = require('passport');
 const Action = require('../models/action');
 const IndicatorValue = require('../models/indicator_value');
 const ERROR_CODES = require('../utils/errorCodes');
-const { searchRegex, isInvalidSearch } = require('../utils/search');
+const { searchRegex, isInvalidSearch, hasInvalidIds } = require('../utils/search');
 const { capture } = require('../services/sentry');
 const Log = require('../models/log');
 const Indicator = require('../models/indicator');
@@ -116,6 +116,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ['collectivity_id', 'action_parent_id'], ['collectivity_ids'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = { owner: 'collectivity', type: { $ne: 'config' } };
 
     if (req.body.collectivity_id) query.collectivity_id = req.body.collectivity_id;

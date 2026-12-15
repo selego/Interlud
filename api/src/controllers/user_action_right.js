@@ -5,6 +5,7 @@ const UserActionRight = require('../models/user_action_right');
 const Action = require('../models/action');
 const ERROR_CODES = require('../utils/errorCodes');
 const { capture } = require('../services/sentry');
+const { hasInvalidIds } = require('../utils/search');
 
 // Seuls un admin plateforme ou un administrateur approuvé de la collectivité peuvent gérer ses droits
 const canManageCollectivity = (user, collectivityId) =>
@@ -34,6 +35,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ['user_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = {};
 
     const limit = req.body.limit || 50;

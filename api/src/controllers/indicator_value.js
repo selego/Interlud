@@ -14,6 +14,7 @@ const Collectivity = require('../models/collectivity');
 const EconomicActor = require('../models/economic_actor');
 const { isIndicatorValueFilled, computeActionCompletion } = require('../utils/completion');
 const { canEditAction, canReadAction, propagationScope, isObjectId } = require('../utils/collectivityAccess');
+const { hasInvalidIds } = require('../utils/search');
 const { HIDDEN_IDS, isPercentUnit, buildYearMappings, shouldDisplayIndicator, resolveDynamicPossibilities, resolveDynamicNames, collectConditionExcelIds } = require('../utils/indicators');
 // Champs d'une valeur qui déterminent son rattachement et la propagation de sa saisie
 const IDENTITY_FIELDS = ['action_id', 'collectivity_id', 'owner', 'economic_actor_id', 'indicator_id', 'situation', 'year'];
@@ -72,7 +73,7 @@ const updateOnboardingStatus = async (action) => {
 router.post('/stats', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const { action_id } = req.body;
-    if (!isObjectId(action_id)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (!isObjectId(action_id) || hasInvalidIds(req.body, ['economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
     const matchQuery = { action_id, indicator_excel_id: { $nin: HIDDEN_IDS } };
     matchQuery.owner = req.body.owner || 'collectivity';
@@ -177,7 +178,7 @@ router.post('/stats', passport.authenticate(['admin', 'user'], { session: false,
 router.post('/check-general-data-completion', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const { collectivity_id, economic_actor_id } = req.body;
-    if (!collectivity_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (!collectivity_id || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
     const ownerFilter = economic_actor_id ? { owner: 'economic_actor', economic_actor_id } : { owner: 'collectivity' };
     const [configActions, regularActions] = await Promise.all([Action.find({ collectivity_id, type: 'config', ...ownerFilter }), Action.find({ collectivity_id, type: { $ne: 'config' }, ...ownerFilter })]);
@@ -243,7 +244,7 @@ router.post('/check-general-data-completion', passport.authenticate(['admin', 'u
 router.post('/condition_values', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const { collectivity_id, excel_indicator_ids, owner, economic_actor_id } = req.body;
-    if (!collectivity_id || !excel_indicator_ids?.length) {
+    if (!collectivity_id || !excel_indicator_ids?.length || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) {
       return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     }
 
@@ -497,6 +498,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ['indicator_id', 'action_id', 'collectivity_id', 'indicator_value_collectivity_id', 'economic_actor_id'], ['indicator_ids', 'indicator_value_collectivity_ids'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = {};
 
     query.owner = 'collectivity';

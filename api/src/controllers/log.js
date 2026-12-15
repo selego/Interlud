@@ -4,6 +4,7 @@ const passport = require("passport");
 const Log = require("../models/log");
 const ERROR_CODES = require("../utils/errorCodes");
 const { capture } = require("../services/sentry");
+const { hasInvalidIds } = require("../utils/search");
 
 router.get("/:id", passport.authenticate(["admin", "user"], { session: false, failWithError: true }), async (req, res) => {
   try {
@@ -19,6 +20,7 @@ router.get("/:id", passport.authenticate(["admin", "user"], { session: false, fa
 
 router.post("/search", passport.authenticate(["admin", "user"], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ["action_id"])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = {};
 
     if (req.body.model_name) { query.model_name = req.body.model_name; }

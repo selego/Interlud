@@ -5,13 +5,23 @@ const Notification = require('../models/notification');
 const ERROR_CODES = require('../utils/errorCodes');
 const { capture } = require('../services/sentry');
 const { pickFields } = require('../utils');
+const { isObjectId } = require('../utils/collectivityAccess');
+const { hasInvalidIds } = require('../utils/search');
 
 const NOTIFICATION_UPDATABLE_FIELDS = ['read_at'];
 
+// Lien d'une notification : chemin interne à l'application (« /… »), jamais une adresse externe ni « //hôte »
+const isInternalPath = (value) => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\');
+
+// Une notification n'est visible et modifiable que par son destinataire (ou l'admin plateforme)
+const isOwnNotification = (user, notification) => user.role === 'admin' || notification.user_id === user._id.toString();
+
 router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (!isObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
     const notification = await Notification.findById(req.params.id);
     if (!notification) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
+    if (!isOwnNotification(req.user, notification)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
 
     return res.status(200).send({ ok: true, data: notification });
   } catch (error) {
@@ -22,11 +32,13 @@ router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (!isObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
     const notification = await Notification.findById(req.params.id);
     if (!notification) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
-    if (req.user.role !== 'admin' && notification.user_id !== req.user._id.toString()) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    if (!isOwnNotification(req.user, notification)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
 
-    notification.set(req.user.role === 'admin' ? req.body : pickFields(req.body, NOTIFICATION_UPDATABLE_FIELDS));
+    // Seule la date de lecture se modifie : le texte et le lien restent ceux fixés à la création
+    notification.set(pickFields(req.body, NOTIFICATION_UPDATABLE_FIELDS));
     await notification.save();
     return res.status(200).send({ ok: true, data: notification });
   } catch (error) {
@@ -37,9 +49,12 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ['user_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = {};
 
     if (req.body.user_id) query.user_id = req.body.user_id;
+    // Hors admin plateforme, on ne lit que ses propres notifications
+    if (req.user.role !== 'admin') query.user_id = req.user._id.toString();
     if (req.body.read_at) query.read_at = req.body.read_at;
     if (req.body.read_at === null) query.read_at = null;
     const limit = req.body.limit || 50;
@@ -53,10 +68,12 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
   }
 });
 
-router.post('/', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
+// Les notifications sont créées par le serveur ; seul l'admin plateforme peut en créer une à la main
+router.post('/', passport.authenticate('admin', { session: false, failWithError: true }), async (req, res) => {
   try {
-    if (!req.body.title || !req.body.message || !req.body.user_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
-    const notification = await Notification.create(req.body);
+    if (typeof req.body.message !== 'string' || !req.body.message.trim() || !isObjectId(req.body.user_id)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (req.body.redirect !== undefined && req.body.redirect !== null && req.body.redirect !== '' && !isInternalPath(req.body.redirect)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    const notification = await Notification.create(pickFields(req.body, ['message', 'user_id', 'redirect']));
 
     return res.status(200).send({ ok: true, data: notification });
   } catch (error) {
@@ -67,8 +84,11 @@ router.post('/', passport.authenticate(['admin', 'user'], { session: false, fail
 
 router.delete('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
-    const notification = await Notification.findByIdAndDelete(req.params.id);
+    if (!isObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
+    const notification = await Notification.findById(req.params.id);
     if (!notification) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
+    if (!isOwnNotification(req.user, notification)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    await Notification.deleteOne({ _id: notification._id });
 
     return res.status(200).send({ ok: true });
   } catch (error) {

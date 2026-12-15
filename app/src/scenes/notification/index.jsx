@@ -5,6 +5,19 @@ import useStore from "@/services/store";
 import Loader from "@/components/loader";
 import { formatDateTimeFr } from "@/utils";
 
+// Lien d'une notification : seulement un chemin de l'application. Les anciens liens absolus vers l'application
+// sont ramenés à leur chemin ; toute autre adresse (site externe, « //hôte », javascript:…) est ignorée.
+const internalPath = (redirect) => {
+  if (typeof redirect !== "string") return null;
+  if (redirect.startsWith("/")) return redirect.startsWith("//") || redirect.startsWith("/\\") ? null : redirect;
+  try {
+    const url = new URL(redirect);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+};
+
 export default function Notification() {
   const { user } = useStore();
   const [notifications, setNotifications] = useState([]);
@@ -78,9 +91,9 @@ export default function Notification() {
                 )}
                 
                 <div className="flex justify-between items-center">
-                  {notification.redirect && (
+                  {internalPath(notification.redirect) && (
                     <a
-                      href={notification.redirect}
+                      href={internalPath(notification.redirect)}
                       className="text-xs text-blue-600 hover:text-blue-800 underline"
                     >
                       Voir plus
