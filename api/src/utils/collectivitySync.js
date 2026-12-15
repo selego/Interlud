@@ -12,6 +12,14 @@ const toSiren = (value) => {
   return siren;
 };
 
+// Cellule texte ou nombre : vide → undefined (champ non renseigné), jamais « undefined » ni NaN
+const toText = (value) => (value === null || value === undefined || String(value).trim() === '' ? undefined : String(value).trim());
+const toNumber = (value) => {
+  if (value === null || value === undefined || String(value).trim() === '') return undefined;
+  const number = Number(String(value).replace(',', '.'));
+  return Number.isFinite(number) ? number : undefined;
+};
+
 // Lit les valeurs brutes de l'onglet (usedRange.values) : en-tête repéré par « libgeo », colonnes par leur libellé.
 // firstRowNumber = numéro de ligne Excel de la première ligne de values (1 si l'onglet commence en A1).
 function parseMasterRows(values, firstRowNumber = 1) {
@@ -37,9 +45,9 @@ function parseMasterRows(values, firstRowNumber = 1) {
       line,
       name: String(row[colIndex.name]).trim(),
       siren: toSiren(row[colIndex.siren]),
-      department: String(row[colIndex.department]).trim(),
-      year: Number(row[colIndex.year]),
-      area: Number(row[colIndex.area]),
+      department: toText(row[colIndex.department]),
+      year: toNumber(row[colIndex.year]),
+      area: toNumber(row[colIndex.area]),
     }));
 
   return { headerLine: firstRowNumber + headerRowIndex, colIndex, rows };
@@ -63,6 +71,7 @@ function principalLineBySiren(masterRows) {
 // - missing : lignes du master absentes de la base, à créer
 // - groupings : lignes absentes de la base qui partagent le SIREN d'une autre ligne du master (regroupements) : jamais créées
 // - renamed : lignes rapprochées par SIREN dont le nom diffère de celui en base : rien n'est créé
+// - duplicates : lignes absentes de la base dont le nom reprend celui d'une ligne déjà à créer : jamais créées
 // - obsolete : collectivités en base rapprochées d'aucune ligne du master (hors collectivité de démonstration)
 function compareCollectivities(masterRows, dbCollectivities) {
   const dbBySiren = new Map();
@@ -78,6 +87,8 @@ function compareCollectivities(masterRows, dbCollectivities) {
   const missing = [];
   const groupings = [];
   const renamed = [];
+  const duplicates = [];
+  const missingNames = new Set();
 
   masterRows.forEach((row) => {
     const bySiren = row.siren ? dbBySiren.get(row.siren) : null;
@@ -87,20 +98,23 @@ function compareCollectivities(masterRows, dbCollectivities) {
     if (byName) return;
     if (row.siren && principalLines.get(row.siren) !== row.line) return groupings.push(row);
     if (bySiren) return renamed.push({ row, collectivity: bySiren });
+    // Même nom (casse et espaces ignorés) qu'une ligne déjà à créer : jamais créée deux fois
+    if (missingNames.has(normalizeName(row.name))) return duplicates.push(row);
+    missingNames.add(normalizeName(row.name));
     missing.push(row);
   });
 
   const obsolete = dbCollectivities.filter((c) => c.name !== DEMO_COLLECTIVITY_NAME && !matchedIds.has(String(c._id)));
 
-  return { missing, groupings, renamed, obsolete };
+  return { missing, groupings, renamed, duplicates, obsolete };
 }
 
-// Sépare les collectivités obsolètes supprimables (aucun utilisateur, action, action de charte, valeur ni acteur économique) des autres.
-// usage : { [collectivityId]: { users, actions, charterActions, indicatorValues, economicActors } }
+// Sépare les collectivités obsolètes supprimables des autres : supprimable seulement si aucun compteur n'est positif
+// (utilisateurs, actions, actions de charte, valeurs, acteurs économiques, droits, historique, fichiers SharePoint).
 function splitRemovable(obsolete, usage) {
   const isEmpty = (c) => {
     const counts = usage[String(c._id)];
-    return Boolean(counts) && !counts.users && !counts.actions && !counts.charterActions && !counts.indicatorValues && !counts.economicActors;
+    return Boolean(counts) && Object.values(counts).every((count) => !count);
   };
   return { removable: obsolete.filter(isEmpty), refused: obsolete.filter((c) => !isEmpty(c)) };
 }

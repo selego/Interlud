@@ -9,7 +9,8 @@
 //
 // Rapprochement par SIREN (codgeo) puis par nom. Les regroupements qui partagent le SIREN d'une autre ligne
 // du master ne sont jamais créés. Une collectivité obsolète reliée à un utilisateur, une action, une action de charte
-// une valeur d'indicateur ou un acteur économique n'est jamais supprimée.
+// une valeur d'indicateur, un acteur économique, un droit, une entrée d'historique ou un fichier SharePoint n'est jamais supprimée.
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 const mongoose = require('mongoose');
 const config = require('../src/config');
 const { graphFetch, getSiteId, masterExcelFileId } = require('../src/services/microsoftGraph');
@@ -19,11 +20,13 @@ const EconomicActor = require('../src/models/economic_actor');
 const Action = require('../src/models/action');
 const CharterAction = require('../src/models/charter_action');
 const IndicatorValue = require('../src/models/indicator_value');
+const UserActionRight = require('../src/models/user_action_right');
+const Log = require('../src/models/log');
 const { parseMasterRows, compareCollectivities, splitRemovable } = require('../src/utils/collectivitySync');
 
 const worksheetName = 'Données EPCI';
 
-const describeCounts = (counts) => `${counts.users} utilisateur(s), ${counts.actions} action(s), ${counts.charterActions} action(s) de charte, ${counts.indicatorValues} valeur(s), ${counts.economicActors} acteur(s) économique(s)`;
+const describeCounts = (counts) => `${counts.users} utilisateur(s), ${counts.actions} action(s), ${counts.charterActions} action(s) de charte, ${counts.indicatorValues} valeur(s), ${counts.economicActors} acteur(s) économique(s), ${counts.actionRights} droit(s), ${counts.logs} entrée(s) d'historique, ${counts.sharepointFiles} fichier(s) SharePoint`;
 
 async function countUsage(collectivity) {
   const id = String(collectivity._id);
@@ -33,6 +36,9 @@ async function countUsage(collectivity) {
     charterActions: await CharterAction.countDocuments({ collectivity_id: id }),
     indicatorValues: await IndicatorValue.countDocuments({ collectivity_id: id }),
     economicActors: await EconomicActor.countDocuments({ 'collectivities.id': id }),
+    actionRights: await UserActionRight.countDocuments({ collectivity_id: id }),
+    logs: await Log.countDocuments({ collectivity_id: id }),
+    sharepointFiles: [collectivity.sharepoint_folder_id, collectivity.aggregation_excel_file_id].filter(Boolean).length,
   };
 }
 
@@ -48,7 +54,7 @@ async function syncCollectivities({ write, removeObsolete }) {
   const dbCollectivities = await Collectivity.find({});
   console.log(`${dbCollectivities.length} collectivité(s) en base`);
 
-  const { missing, groupings, renamed, obsolete } = compareCollectivities(parsed.rows, dbCollectivities);
+  const { missing, groupings, renamed, duplicates, obsolete } = compareCollectivities(parsed.rows, dbCollectivities);
 
   console.log(`\n(a) Collectivités du master absentes de la base : ${missing.length}`);
   missing.forEach((row) => console.log(`  ligne ${row.line} : ${row.name} (SIREN ${row.siren || '-'}, dpt ${row.department})`));
@@ -58,6 +64,9 @@ async function syncCollectivities({ write, removeObsolete }) {
 
   console.log(`\nMême SIREN, nom différent (rien n'est modifié) : ${renamed.length}`);
   renamed.forEach(({ row, collectivity }) => console.log(`  ligne ${row.line} : « ${row.name} » ↔ base : « ${collectivity.name} » (SIREN ${row.siren})`));
+
+  console.log(`\nNom en double dans le master (créé une seule fois) : ${duplicates.length}`);
+  duplicates.forEach((row) => console.log(`  ligne ${row.line} : ${row.name}`));
 
   console.log(`\n(b) Collectivités en base absentes du master : ${obsolete.length}`);
   const usage = {};

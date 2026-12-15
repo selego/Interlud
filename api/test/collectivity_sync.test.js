@@ -82,3 +82,31 @@ describe('splitRemovable', () => {
     assert.deepEqual(refused.map((c) => c._id), ['users', 'values', 'ea', 'unknown']);
   });
 });
+
+describe('revue : cellules vides et noms en double', () => {
+  test('année, superficie et département vides ou non numériques ne donnent ni NaN ni « undefined »', () => {
+    const values = [['libgeo', 'codgeo', 'num_dpt', 'an', 'superf'], ['Ville A', '', null, 'N/A', '12,5']];
+    const [row] = parseMasterRows(values).rows;
+    assert.equal(row.department, undefined);
+    assert.equal(row.year, undefined);
+    assert.equal(row.area, 12.5);
+  });
+
+  test('deux lignes absentes au même nom (casse et espaces près) ne sont créées qu’une fois', () => {
+    const rows = [
+      { line: 2, name: 'Ville de X', siren: null },
+      { line: 3, name: 'ville  de x', siren: null },
+    ];
+    const result = compareCollectivities(rows, []);
+    assert.deepEqual(result.missing.map((r) => r.line), [2]);
+    assert.deepEqual(result.duplicates.map((r) => r.line), [3]);
+  });
+
+  test('une obsolète avec des droits, un historique ou un fichier SharePoint est refusée', () => {
+    const zero = { users: 0, actions: 0, charterActions: 0, indicatorValues: 0, economicActors: 0, actionRights: 0, logs: 0, sharepointFiles: 0 };
+    const obsolete = [{ _id: 'a' }, { _id: 'b' }, { _id: 'c' }, { _id: 'd' }];
+    const { removable, refused } = splitRemovable(obsolete, { a: zero, b: { ...zero, actionRights: 1 }, c: { ...zero, logs: 3 }, d: { ...zero, sharepointFiles: 1 } });
+    assert.deepEqual(removable.map((c) => c._id), ['a']);
+    assert.deepEqual(refused.map((c) => c._id), ['b', 'c', 'd']);
+  });
+});
