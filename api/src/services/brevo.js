@@ -56,8 +56,9 @@ const api = async (path, options = {}) => {
 };
 
 // https://developers.sendinblue.com/reference#sendtransacemail
-async function sendEmail(htmlContent, { subject, sender, to = [], attachment = null, params = null, tags = [], cc = [], bcc = [], replyTo }) {
+async function sendEmail(htmlContent, { subject, sender, to = [], attachment = null, params = null, tags = [], cc = [], bcc = [], replyTo, textContent }) {
   const body = { to, sender, htmlContent, subject };
+  if (textContent) body.textContent = textContent;
   if (params) body.params = params;
   if (attachment) body.attachment = attachment;
   if (tags.length) body.tags = tags;

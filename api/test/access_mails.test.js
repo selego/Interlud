@@ -156,7 +156,7 @@ test("approbation d'une demande en attente : l'utilisateur reçoit « votre acc�
   assert.equal(emails.length, 1);
   const [mail] = emails;
   assert.deepEqual(mail.to, [{ email: 'lea@exemple.fr' }]);
-  assert.deepEqual(mail.sender, { name: 'InTerLUD+', email: 'interlud@selego.co' });
+  assert.deepEqual(mail.sender, { name: 'Evalud', email: 'interlud@selego.co' });
   assert.equal(mail.subject, 'Votre accès à Territoire <A> est ouvert sur Evalud');
   assert.match(mail.html, /Votre accès est ouvert/);
   assert.ok(mail.html.includes(`href="${config.APP_URL}"`));
@@ -164,6 +164,10 @@ test("approbation d'une demande en attente : l'utilisateur reçoit « votre acc�
   assert.ok(mail.html.includes('Bonjour Léa &lt;b&gt;Martin&lt;/b&gt;,'));
   assert.ok(mail.html.includes('<strong>Territoire &lt;A&gt;</strong>'));
   assert.ok(!mail.html.includes('<b>Martin</b>'));
+  // Gabarit commun : version texte et étiquette Brevo
+  assert.deepEqual(mail.tags, ['acces-ouvert']);
+  assert.match(mail.textContent, /Bonjour Léa <b>Martin<\/b>,/);
+  assert.ok(mail.textContent.includes(`Se connecter à Evalud :\n${config.APP_URL}`));
 });
 
 test("approbation par un admin plateforme : même mail", async () => {
@@ -343,7 +347,7 @@ test('nouvelle demande : alerte aux admins plateforme, en plus du mail aux admin
 
   const alert = emails.find((e) => e.to[0].email === 'admin1@exemple.fr');
   assert.equal(alert.subject, "Nouvelle demande d'accès à Territoire <A> (Evalud)");
-  assert.deepEqual(alert.sender, { name: 'InTerLUD+', email: 'interlud@selego.co' });
+  assert.deepEqual(alert.sender, { name: 'Evalud', email: 'interlud@selego.co' });
   assert.ok(alert.html.includes('<strong>Léa &lt;b&gt;Martin&lt;/b&gt;</strong> a demandé à rejoindre la collectivité <strong>Territoire &lt;A&gt;</strong>'));
   assert.ok(alert.html.includes(`${config.APP_URL}/collectivity?collectivityId=${COL_A}`));
 });
