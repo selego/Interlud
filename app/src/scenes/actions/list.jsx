@@ -412,7 +412,8 @@ const AddActionModal = ({ isOpen, onClose, collectivity, charterAction }) => {
     const [nameError, setNameError] = useState("")
     // null tant que les types d'action n'ont pas répondu : squelette au lieu d'une grille vide
     const [actions, setActions] = useState(null)
-    const [startedBeforeInterlud, setStartedBeforeInterlud] = useState(null)
+    // Depuis une ligne de charte : action accompagnée par InTerLUD+ → « Non », non accompagnée → « Oui », non renseigné → à compléter
+    const [startedBeforeInterlud, setStartedBeforeInterlud] = useState(typeof charterAction?.is_lud_plus === "boolean" ? !charterAction.is_lud_plus : null)
     const [isDraft, setIsDraft] = useState(false)
     const [year,setYear] = useState( { init: null, prev: null })
     const [isLoading, setIsLoading] = useState(false)
