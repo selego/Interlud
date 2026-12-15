@@ -27,19 +27,23 @@ const htmlToText = (html) =>
     .replace(/<[^>]+>/g, '')
     .replace(/&(lt|gt|quot|#39|amp);/g, (entity, name) => ({ lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' })[name]);
 
-const paragraphHTML = (html, style = '') => `<p style="margin: 0 0 20px; font-size: 16px; line-height: 1.6; color: #123314;${style}">${html}</p>`;
+// Chaque propriété n'apparaît qu'une fois dans le style (Outlook gère mal les déclarations en double)
+const paragraphHTML = (html, { marginBottom = 20, fontSize = 16, color = '#123314' } = {}) =>
+  `<p style="margin: 0 0 ${marginBottom}px; font-size: ${fontSize}px; line-height: 1.6; color: ${color};">${html}</p>`;
 
 const buttonHTML = (ctaUrl, ctaLabel) => `
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin: 40px auto 16px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr><td height="40" style="height: 40px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
                 <tr>
                   <td align="center" bgcolor="${GREEN}" style="background-color: ${GREEN}; border-radius: 8px; mso-padding-alt: 16px 40px;">
                     <a href="${escapeHtml(ctaUrl)}" target="_blank" style="display: block; padding: 16px 40px; color: #ffffff; text-decoration: none; font-family: ${FONT}; font-size: 16px; font-weight: 600; line-height: 1.2; border-radius: 8px;">${escapeHtml(ctaLabel)}</a>
                   </td>
                 </tr>
+                <tr><td height="16" style="height: 16px; font-size: 0; line-height: 0;">&nbsp;</td></tr>
               </table>
-              <p style="margin: 0 0 40px; font-size: 14px; line-height: 1.5; color: ${FOOTER_GREY}; text-align: center; word-break: break-all;">
+              <p style="margin: 0 0 40px; font-size: 14px; line-height: 1.5; color: ${FOOTER_GREY}; text-align: center;">
                 Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>
-                <a href="${escapeHtml(ctaUrl)}" target="_blank" style="color: ${GREEN}; text-decoration: underline;">${escapeHtml(ctaUrl)}</a>
+                <a href="${escapeHtml(ctaUrl)}" target="_blank" style="color: ${GREEN}; text-decoration: underline; word-break: break-all; overflow-wrap: break-word;">${escapeHtml(ctaUrl)}</a>
               </p>`;
 
 const detailHTML = ({ label, value, box }) => {
@@ -121,8 +125,8 @@ const renderEmail = ({
                 ...details.map(detailHTML),
                 ctaUrl && buttonHTML(ctaUrl, ctaLabel),
                 ...afterParagraphs.map((paragraph) => paragraphHTML(paragraph)),
-                ...notes.map((note) => paragraphHTML(note, ` font-size: 14px; color: ${FOOTER_GREY}; margin-bottom: 8px;`)),
-                withSignature && paragraphHTML(`Cordialement,<br>\n                <strong style="color: ${SIGNATURE_GREEN};">L'équipe Evalud</strong>`, ' margin-bottom: 0;'),
+                ...notes.map((note) => paragraphHTML(note, { fontSize: 14, color: FOOTER_GREY, marginBottom: 8 })),
+                withSignature && paragraphHTML(`Cordialement,<br>\n                <strong style="color: ${SIGNATURE_GREEN};">L'équipe Evalud</strong>`, { marginBottom: 0 }),
               ]
                 .filter(Boolean)
                 .join('\n              ')}

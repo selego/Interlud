@@ -98,7 +98,7 @@ describe('POST /contact', () => {
     assert.equal(captured.length, 0);
   });
 
-  for (const email of ['pas-une-adresse', 'a@b', 'x@example.org"><img src=x>', 'deux mots@example.org', 'a@@example.org', ['a@example.org']]) {
+  for (const email of ['pas-une-adresse', 'a@b', 'x@example.org"><img src=x>', 'deux mots@example.org', 'a@@example.org', 'a@b..c', 'a@.b.c', 'a@b.c.', `a@${'x'.repeat(250)}.fr`, ['a@example.org']]) {
     test(`adresse invalide (${JSON.stringify(email)}) : 400 INVALID_EMAIL sans appel Brevo`, async () => {
       const res = await post(configured, { ...validBody, email });
 
@@ -108,6 +108,19 @@ describe('POST /contact', () => {
       assert.equal(captured.length, 0);
     });
   }
+
+  test('adresse entourée d’espaces : acceptée et transmise sans les espaces', async () => {
+    const res = await post(configured, { ...validBody, email: '  camille@example.org ' });
+    assert.equal(res.status, 200);
+    assert.equal(sentEmails[0].options.replyTo.email, 'camille@example.org');
+  });
+
+  test('saisie de plusieurs dizaines de milliers de caractères : refusée sans bloquer le serveur', async () => {
+    const start = Date.now();
+    const res = await post(configured, { ...validBody, email: `a@${'.'.repeat(50000)} ` });
+    assert.equal(res.status, 400);
+    assert.ok(Date.now() - start < 500);
+  });
 
   for (const [label, getUrl] of [
     ['vide', () => empty],
