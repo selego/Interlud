@@ -17,6 +17,7 @@ const IndicatorValue = require('../src/models/indicator_value');
 const Log = require('../src/models/log');
 const UserActionRight = require('../src/models/user_action_right');
 const Notification = require('../src/models/notification');
+const Indicator = require('../src/models/indicator');
 const { isInvalidId, isInvalidIdList } = require('../src/utils/search');
 const ERROR_CODES = require('../src/utils/errorCodes');
 
@@ -37,7 +38,7 @@ const chain = () => {
   return query;
 };
 
-for (const Model of [Action, EconomicActor, IndicatorValue, Log, UserActionRight, Notification]) {
+for (const Model of [Action, EconomicActor, IndicatorValue, Log, UserActionRight, Notification, Indicator]) {
   Model.find = (query) => {
     reads.push(query);
     return chain();
@@ -86,6 +87,9 @@ before(async () => {
   app.use('/log', require('../src/controllers/log'));
   app.use('/user_action_right', require('../src/controllers/user_action_right'));
   app.use('/notification', require('../src/controllers/notification'));
+  app.use('/indicator', require('../src/controllers/indicator'));
+  app.use('/excel', require('../src/controllers/excel'));
+  app.use('/dashboard', require('../src/controllers/dashboard'));
   await new Promise((resolve) => {
     server = app.listen(0, resolve);
   });
@@ -172,5 +176,63 @@ describe('SEC-07 : routes de recherche et de lecture', () => {
     const res = await post('/user/search', { economic_actor_id: ID });
     assert.equal(res.status, 200);
     assert.equal(reads[0].economic_actor_id, ID);
+  });
+});
+
+// Corps refusés avec 400 INVALID_BODY, sans aucune lecture en base
+const rejected = [
+  { path: '/indicator/search', body: { _id: { $ne: null } } },
+  { path: '/indicator/search', body: { _id: [ID] } },
+  { path: '/indicator/search', body: { _id: 'pas-un-id' } },
+  { path: '/indicator/search', body: { _id: { $in: [ID, { $ne: null }] } } },
+  { path: '/indicator/search', body: { _id: { $in: ID } } },
+  { path: '/indicator/search', body: { _id: { $in: [ID], $nin: [] } } },
+  { path: '/excel/compare_actions', body: { collectivity: { _id: ID }, action_ids: [ID, { $ne: null }] } },
+  { path: '/excel/compare_actions', body: { collectivity: { _id: ID }, action_ids: ['pas-un-id'] } },
+  { path: '/indicator_value/condition_values', body: { collectivity_id: ID, excel_indicator_ids: ['A1', { $ne: null }] } },
+  { path: '/indicator_value/condition_values', body: { collectivity_id: ID, excel_indicator_ids: 'A1' } },
+  { path: '/dashboard/synthese', body: { collectivity_id: { $ne: null } } },
+  { path: '/dashboard/synthese', body: { collectivity_id: [ID] } },
+  { path: '/indicator_value/export_indicator_values_excel', body: { action_id: { $ne: null } } },
+  { path: '/indicator_value/export_indicator_values_excel', body: { action_id: 'pas-un-id' } },
+];
+
+describe('SEC-07 : identifiants des autres routes', () => {
+  for (const { path, body } of rejected) {
+    test(`${path} : ${JSON.stringify(body)} est refusé sans lecture`, async () => {
+      const res = await post(path, body);
+      assert.equal(res.status, 400);
+      assert.equal(res.body.code, ERROR_CODES.INVALID_BODY);
+      assert.deepEqual(reads, []);
+    });
+  }
+
+  test('/indicator/search : la liste d\'indicateurs d\'une fiche reste acceptée', async () => {
+    const res = await post('/indicator/search', { _id: { $in: [ID] }, page: 0, limit: 10 });
+    assert.equal(res.status, 200);
+    assert.deepEqual(reads[0]._id, { $in: [ID] });
+  });
+
+  test('/indicator/search : identifiant seul ou absent accepté', async () => {
+    assert.equal((await post('/indicator/search', { _id: ID, page: 0 })).status, 200);
+    assert.equal((await post('/indicator/search', { page: 0, limit: 10 })).status, 200);
+  });
+
+  test('/excel/compare_actions : des identifiants valides sont recherchés', async () => {
+    const res = await post('/excel/compare_actions', { collectivity: { _id: ID }, action_ids: [ID] });
+    assert.equal(res.status, 200);
+    assert.deepEqual(reads[0], { _id: { $in: [ID] } });
+  });
+
+  test('/indicator_value/condition_values : identifiants Excel acceptés', async () => {
+    const res = await post('/indicator_value/condition_values', { collectivity_id: ID, excel_indicator_ids: ['A1', 'B2'] });
+    assert.equal(res.status, 200);
+    assert.deepEqual(reads[0].indicator_excel_id, { $in: ['A1', 'B2'] });
+  });
+
+  test('/dashboard/synthese : identifiant valide accepté', async () => {
+    const res = await post('/dashboard/synthese', { collectivity_id: ID });
+    assert.equal(res.status, 200);
+    assert.equal(reads[0].collectivity_id, ID);
   });
 });

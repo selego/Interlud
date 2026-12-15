@@ -244,7 +244,9 @@ router.post('/check-general-data-completion', passport.authenticate(['admin', 'u
 router.post('/condition_values', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const { collectivity_id, excel_indicator_ids, owner, economic_actor_id } = req.body;
-    if (!collectivity_id || !excel_indicator_ids?.length || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) {
+    // excel_indicator_ids : identifiants Excel des indicateurs (chaînes), pas des ObjectId
+    const isExcelIdList = Array.isArray(excel_indicator_ids) && excel_indicator_ids.every((id) => typeof id === 'string');
+    if (!collectivity_id || !isExcelIdList || !excel_indicator_ids.length || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) {
       return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     }
 
@@ -569,7 +571,7 @@ router.post('/', passport.authenticate(['admin', 'user'], { session: false, fail
 
 router.post('/export_indicator_values_excel', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
-    if (!req.body.action_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (!isObjectId(req.body.action_id)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     const action = await Action.findById(req.body.action_id);
     if (!action) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
     if (!canReadAction(req.user, action)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
