@@ -1,6 +1,7 @@
 /* eslint-env node */
 // Mails du parcours d'accès à une collectivité : « votre accès est ouvert » à l'approbation (pas au rejet),
 // et alerte des administrateurs de la plateforme à chaque demande. Un échec d'envoi ne bloque jamais le parcours.
+// Rôle accordé à l'ouverture de l'accès : le premier utilisateur d'une collectivité en devient administrateur.
 // Lancer : npm test (aucune connexion MongoDB, Brevo ni Microsoft Graph nécessaire, tout est simulé en mémoire).
 process.env.SECRET = 'test-secret';
 
@@ -19,6 +20,7 @@ const microsoftGraph = require('../src/services/microsoftGraph');
 const config = require('../src/config');
 
 const COL_A = '64b000000000000000000001';
+const COL_B = '64b000000000000000000002';
 const EA_1 = '64e000000000000000000001';
 
 // ---------- Modèles simulés ----------
@@ -57,15 +59,18 @@ beforeEach(() => {
   config.ADMIN_ALERT_RECIPIENTS = [];
 });
 
-const collectivities = [{ _id: COL_A, name: 'Territoire <A>', sharepoint_folder_id: 'folder-a' }];
+const collectivities = [{ _id: COL_A, name: 'Territoire <A>', sharepoint_folder_id: 'folder-a' }, { _id: COL_B, name: 'Territoire B' }];
 
 User.findById = async (id) => users.find((u) => u._id === String(id)) || null;
-User.findOne = async (query) => users.find((u) => u._id === String(query._id)) || null;
+User.findOne = async (query) => users.find((u) => (query.email ? u.email === query.email : u._id === String(query._id))) || null;
+User.create = async (data) => {
+  users.push(makeUser({ _id: `u-${data.email}`, role: 'user', ...data }));
+};
 const findUsers = (query) => {
   if (query.role && !query.collectivities) return users.filter((u) => u.role === query.role);
   if (query.collectivities) {
     const { id, role, status } = query.collectivities.$elemMatch;
-    return users.filter((u) => u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
+    return users.filter((u) => u.role !== query.role?.$ne && u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
   }
   return users.filter((u) => u.economic_actor_id === query.economic_actor_id && (!query.role || u.role === query.role));
 };
@@ -201,6 +206,129 @@ test("un échec d'envoi Brevo n'empêche pas l'approbation", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.ok, true);
   assert.equal(userById('u-demandeur').collectivities[0].status, 'approved');
+});
+
+// ---------- Le premier utilisateur d'une collectivité en devient administrateur ----------
+// COL_B n'a aucun administrateur ; COL_A en a un (u-admin-col)
+const pendingB = (role = 'user') => [{ id: COL_B, name: 'Territoire B', role, status: 'pending' }];
+const putCollectivities = (id, by, collectivities) => call('PUT', `/user/${id}`, by, { collectivities });
+const invite = (email, collectivityId = COL_B) => call('POST', '/user/invite', 'u-admin-1', { email, collectivity: { _id: collectivityId } });
+
+test("premier utilisateur approuvé : enregistré et renvoyé comme administrateur, mail inchangé", async () => {
+  const demandeur = userById('u-demandeur');
+  demandeur.collectivities = pendingB();
+  let savedRole;
+  demandeur.save = async () => {
+    savedRole = demandeur.collectivities[0].role;
+  };
+
+  const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);
+  await settle();
+
+  assert.equal(res.status, 200);
+  assert.equal(savedRole, 'admin');
+  assert.equal(res.body.data.collectivities[0].role, 'admin');
+  assert.equal(res.body.data.role, 'user');
+  assert.deepEqual(emails.map((e) => e.subject), ['Votre accès à Territoire B est ouvert sur Evalud']);
+});
+
+test("utilisateur approuvé quand la collectivité a déjà un administrateur : reste « user »", async () => {
+  userById('u-demandeur').collectivities = [{ id: COL_A, name: 'Territoire <A>', role: 'user', status: 'pending' }];
+
+  const res = await setStatus('approved', 'u-admin-1');
+
+  assert.equal(res.body.data.collectivities[0].role, 'user');
+});
+
+test("un super admin membre ou un administrateur non approuvé ne comptent pas : le premier approuvé devient administrateur", async () => {
+  userById('u-admin-2').collectivities = [{ id: COL_B, role: 'admin', status: 'approved' }];
+  userById('u-admin-col').collectivities.push({ id: COL_B, role: 'admin', status: 'pending' });
+  userById('u-demandeur').collectivities = pendingB();
+
+  const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);
+
+  assert.equal(res.body.data.collectivities[0].role, 'admin');
+});
+
+test("approbation d'une adhésion d'acteur économique, ou d'un compte qui n'est pas de rôle « user » : rôle inchangé", async () => {
+  for (const [id, role] of [
+    ['u-ae', 'economic_actor'],
+    ['u-demandeur', 'economic_actor'],
+    ['u-ae', 'user'],
+    ['u-admin-2', 'user'],
+  ]) {
+    userById(id).collectivities = pendingB(role);
+    const res = await putCollectivities(id, 'u-admin-1', [{ ...pendingB(role)[0], status: 'approved' }]);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.collectivities[0].role, role, `${id} / ${role}`);
+  }
+});
+
+test("demande d'accès à une collectivité sans administrateur : en attente, avec le rôle « user »", async () => {
+  const res = await call('POST', '/user/request-collectivity-access', 'u-demandeur', { collectivityId: COL_B });
+
+  assert.equal(res.status, 200);
+  assert.equal(userById('u-demandeur').collectivities[0].status, 'pending');
+  assert.equal(userById('u-demandeur').collectivities[0].role, 'user');
+});
+
+test("demande rejetée sur une collectivité sans administrateur : le rôle reste « user »", async () => {
+  userById('u-demandeur').collectivities = pendingB();
+
+  const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'rejected' }]);
+
+  assert.equal(res.body.data.collectivities[0].role, 'user');
+});
+
+test("adhésion déjà approuvée repassée en « user », ou ajoutée directement approuvée : rôle choisi conservé", async () => {
+  userById('u-demandeur').collectivities = [{ id: COL_B, role: 'admin', status: 'approved' }];
+  const demoted = await putCollectivities('u-demandeur', 'u-admin-1', [{ id: COL_B, role: 'user', status: 'approved' }]);
+  assert.equal(demoted.body.data.collectivities[0].role, 'user');
+
+  userById('u-demandeur').collectivities = [];
+  const added = await putCollectivities('u-demandeur', 'u-admin-1', [{ id: COL_B, role: 'user', status: 'approved' }]);
+  assert.equal(added.body.data.collectivities[0].role, 'user');
+});
+
+test("personne n'approuve sa propre demande, même administrateur d'une autre collectivité : ni accès ni rôle", async () => {
+  const own = userById('u-admin-col').collectivities[0];
+  userById('u-demandeur').collectivities = pendingB();
+  userById('u-admin-col').collectivities = [own, ...pendingB()];
+
+  for (const id of ['u-demandeur', 'u-admin-col']) {
+    for (const role of ['user', 'admin']) {
+      const others = userById(id).collectivities.filter((c) => c.id !== COL_B);
+      await putCollectivities(id, id, [...others, { id: COL_B, role, status: 'approved' }]);
+      const entries = userById(id).collectivities.filter((c) => c.id === COL_B);
+      assert.deepEqual(entries, pendingB(), `${id} / ${role}`);
+    }
+  }
+  // Un administrateur d'une autre collectivité n'approuve pas non plus la demande d'un tiers
+  assert.equal((await putCollectivities('u-demandeur', 'u-admin-col', [{ ...pendingB()[0], status: 'approved' }])).status, 403);
+  await settle();
+  assert.equal(emails.length, 0);
+});
+
+test("invitations d'un nouveau compte : le premier est administrateur, le suivant « user »", async () => {
+  assert.equal((await invite('premier@exemple.fr')).status, 200);
+  assert.equal((await invite('second@exemple.fr')).status, 200);
+
+  assert.equal(userById('u-premier@exemple.fr').collectivities[0].role, 'admin');
+  assert.equal(userById('u-second@exemple.fr').collectivities[0].role, 'user');
+});
+
+test("invitations d'un compte existant : le premier est administrateur, le suivant « user », super admin et acteur économique inchangés", async () => {
+  for (const [id, role] of [
+    ['u-admin-2', 'user'],
+    ['u-ae', 'user'],
+    ['u-demandeur', 'admin'],
+    ['u-admin-col', 'user'],
+  ]) {
+    assert.equal((await invite(userById(id).email)).status, 200);
+    const entry = userById(id).collectivities.find((c) => c.id === COL_B);
+    assert.equal(entry.role, role, id);
+    assert.equal(entry.status, 'approved');
+  }
 });
 
 // ---------- Alerte des administrateurs de la plateforme ----------

@@ -156,6 +156,8 @@ function UserInfoTab({ user, setUser }) {
       const { ok, data, code } = await api.put(`/user/${user._id}`, payload)
       if (!ok) return toast.error(code || "Une erreur est survenue")
       setUser(data)
+      // L'API peut donner le rôle administrateur à l'approbation (premier utilisateur) : sans cela, « Enregistrer » renverrait l'ancien rôle
+      setValues((current) => ({ ...current, collectivityRole: data.collectivities.find((c) => c.id === collectivity._id)?.role || "user" }))
       toast.success(`Utilisateur ${status === "approved" ? "approuvé" : "rejeté"}`)
 
       if (status === "approved") await attachCollectivityToEconomicActor()

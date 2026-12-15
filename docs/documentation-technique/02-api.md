@@ -280,7 +280,7 @@ Format de toutes les réponses : `{ ok: true/false, data: ..., code: "ERROR_CODE
 | POST | `/send-invite/:id` | 🛡️ | Renvoi invitation |
 | POST | `/check-invitation-token` | 🔓 | Validation du token |
 | POST | `/invite-accepted` | 🔓 | Accepte l'invitation + définit le mot de passe |
-| POST | `/request-collectivity-access` | 👤 | Demande d'accès à une collectivité (`collectivityId`) : ajoute l'entrée `collectivities[]` en `status: 'pending'`, notifie les admins de la collectivité (notification + email Brevo). L'approbation se fait ensuite par `PUT /user/:id` sur le statut de l'entrée. |
+| POST | `/request-collectivity-access` | 👤 | Demande d'accès à une collectivité (`collectivityId`) : ajoute l'entrée `collectivities[]` en `status: 'pending'`, notifie les admins de la collectivité (notification + email Brevo). L'approbation se fait ensuite par `PUT /user/:id` sur le statut de l'entrée : si la collectivité n'a pas encore d'administrateur (hors super admins), l'utilisateur approuvé le devient (même règle pour `/invite`). |
 
 ### `/action` — [controllers/action.js](../../api/src/controllers/action.js)
 

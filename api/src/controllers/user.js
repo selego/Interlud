@@ -89,6 +89,15 @@ const canInvite = (reqUser, { economicActor, collectivity }) => {
   return approvedCollectivityIds(reqUser, 'admin').includes(String(collectivity._id));
 };
 
+// Rôle d'un utilisateur dont l'accès à une collectivité est ouvert : le premier en devient administrateur.
+// Les super admins et les acteurs économiques ne sont jamais promus, et un super admin membre ne compte pas comme administrateur.
+// À appeler avant d'enregistrer l'adhésion : l'utilisateur concerné ne peut alors pas être compté lui-même.
+const openedAccessRole = async (accountRole, collectivityId) => {
+  if (accountRole !== 'user') return 'user';
+  const admins = await UserObject.find({ role: { $ne: 'admin' }, collectivities: { $elemMatch: { id: String(collectivityId), role: 'admin', status: 'approved' } } });
+  return admins.length ? 'user' : 'admin';
+};
+
 // Logo InTerLUD+ pour les emails (URL publique)
 const INTERLUD_LOGO_URL = 'https://www.interlud.green/images/interlud-plus@2x.png';
 
@@ -572,10 +581,15 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
     if (!update) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     const pendingIds = (user.collectivities || []).filter((c) => c?.status === 'pending').map((c) => String(c.id));
     user.set(update);
+
+    // Demandes passées de « en attente » à « approuvée » : le premier utilisateur devient administrateur de la collectivité,
+    // et l'utilisateur est prévenu que son accès est ouvert (après la réponse)
+    const opened = (user.collectivities || []).filter((c) => c?.status === 'approved' && pendingIds.includes(String(c.id)));
+    for (const entry of opened) {
+      if (entry.role === 'user') entry.role = await openedAccessRole(user.role, entry.id);
+    }
     await user.save();
 
-    // Demandes passées de « en attente » à « approuvée » : l'utilisateur est prévenu que son accès est ouvert (après la réponse)
-    const opened = (user.collectivities || []).filter((c) => c?.status === 'approved' && pendingIds.includes(String(c.id)));
     res.status(200).send({ ok: true, data: user });
     (async () => {
       for (const entry of opened) {
@@ -790,7 +804,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
       exist.collectivities.push({
         id: obj.collectivity._id,
         name: obj.collectivity.name,
-        role: 'user',
+        role: await openedAccessRole(exist.role, obj.collectivity._id),
         status: 'approved',
       });
       await exist.save();
@@ -843,7 +857,7 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
       {
         id: obj.collectivity._id,
         name: obj.collectivity.name,
-        role: 'user',
+        role: await openedAccessRole('user', obj.collectivity._id),
         status: 'approved',
       },
     ];
