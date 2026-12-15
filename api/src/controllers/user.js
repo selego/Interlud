@@ -25,6 +25,9 @@ const joptimiz = require('../services/joptimiz');
 const { capture } = require('../services/sentry');
 const { loginDates } = require('../utils/firstLogin');
 
+// Dates de connexion : posées uniquement à la connexion, jamais par une mise à jour de profil (même super admin)
+const withoutLoginDates = ({ first_login_at, last_login_at, ...rest } = {}) => rest;
+
 // Durée de session : 7 jours (audit SEC-10), identique pour le JWT et le cookie
 const SESSION_DURATION_DAYS = 7;
 const COOKIE_MAX_AGE = SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000;
@@ -618,7 +621,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
   try {
     const user = await UserObject.findById(req.params.id);
     if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
-    const update = req.user.role === 'admin' ? req.body : getUserUpdate(req.user, user, req.body);
+    const update = req.user.role === 'admin' ? withoutLoginDates(req.body) : getUserUpdate(req.user, user, req.body);
     if (!update) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     const pendingIds = (user.collectivities || []).filter((c) => c?.status === 'pending').map((c) => String(c.id));
     user.set(update);
@@ -647,7 +650,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
 
 router.put('/', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
-    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? req.body : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
+    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? withoutLoginDates(req.body) : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
     res.status(200).send({ ok: true, data });
   } catch (error) {
     if (error.code === 11000) return res.status(409).send({ ok: false, code: ERROR_CODES.USER_ALREADY_REGISTERED });

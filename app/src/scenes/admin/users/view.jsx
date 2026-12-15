@@ -1015,6 +1015,11 @@ function UserHistoryTab({ user }) {
     }
   }
 
+  // Autre utilisateur affiché : retour à la première page
+  useEffect(() => {
+    setPage(1)
+  }, [user._id])
+
   useEffect(() => {
     fetchHistory()
   }, [user._id, page])
@@ -1087,6 +1092,7 @@ function UserHistoryTab({ user }) {
             </div>
           ))}
         </div>
+        {history.total > 0 && (
         <Pagination
           total={history.total}
           per_page={history.per_page}
@@ -1094,6 +1100,7 @@ function UserHistoryTab({ user }) {
           onNext={() => setPage(history.page + 1)}
           onPrevious={() => setPage(history.page - 1)}
         />
+        )}
       </div>
     </div>
   )

@@ -220,3 +220,17 @@ describe('Historique d\'un utilisateur', () => {
     assert.equal(invalid.status, 404);
   });
 });
+
+describe('Date de première connexion : jamais écrasée par une mise à jour de profil', () => {
+  test('super admin : PUT /user/:id avec first_login_at et last_login_at les ignore', async () => {
+    byId(LEGACY_ID).first_login_at = FIRST;
+    const response = await request('PUT', `/user/${LEGACY_ID}`, {
+      token: tokenFor(ADMIN_ID),
+      body: { name: 'Nouveau nom', first_login_at: null, last_login_at: '2020-01-01T00:00:00Z' },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(byId(LEGACY_ID).name, 'Nouveau nom');
+    assert.equal(byId(LEGACY_ID).first_login_at, FIRST);
+    assert.equal(byId(LEGACY_ID).last_login_at.toISOString(), '2024-06-01T00:00:00.000Z');
+  });
+});

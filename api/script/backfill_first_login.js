@@ -20,7 +20,7 @@ const run = async () => {
     if (!date) continue;
     changed++;
     console.log(`• ${user._id} : first_login_at → ${new Date(date).toISOString()}`);
-    if (write) await User.updateOne({ _id: user._id }, { $set: { first_login_at: date } });
+    if (write) await User.updateOne({ _id: user._id, first_login_at: null }, { $set: { first_login_at: date } });
   }
   console.log(`\n${write ? "Écrit" : "Essai à blanc"} : ${changed}/${users.length} compte(s) à reprendre.`);
 };
