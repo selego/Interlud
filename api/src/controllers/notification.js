@@ -10,8 +10,23 @@ const { hasInvalidIds } = require('../utils/search');
 
 const NOTIFICATION_UPDATABLE_FIELDS = ['read_at'];
 
-// Lien d'une notification : chemin interne à l'application (« /… »), jamais une adresse externe ni « //hôte »
-const isInternalPath = (value) => typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\');
+// Base fictive pour résoudre un lien : seule compte la vérification qu'il reste sur la même origine
+const INTERNAL_BASE = 'http://interne.invalid';
+
+// Caractères de contrôle (\x00-\x1f, \x7f), que le navigateur retire avant de résoudre un lien
+const hasControlChar = (value) => Array.from(value).some((char) => char.charCodeAt(0) <= 0x1f || char.charCodeAt(0) === 0x7f);
+
+// Lien d'une notification : chemin interne à l'application (« /… »), jamais une adresse externe ni « //hôte ».
+// Les caractères de contrôle et les antislashs sont refusés, puis le lien résolu doit rester sur la même origine.
+const isInternalPath = (value) => {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.includes('\\') || hasControlChar(value)) return false;
+  try {
+    const url = new URL(value, INTERNAL_BASE);
+    return url.origin === INTERNAL_BASE && url.pathname.startsWith('/') && !url.pathname.startsWith('//');
+  } catch {
+    return false;
+  }
+};
 
 // Une notification n'est visible et modifiable que par son destinataire (ou l'admin plateforme)
 const isOwnNotification = (user, notification) => user.role === 'admin' || notification.user_id === user._id.toString();

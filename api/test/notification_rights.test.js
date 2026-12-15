@@ -93,7 +93,7 @@ describe('SEC-10 : création des notifications', () => {
     assert.deepEqual(created, []);
   });
 
-  for (const redirect of ['https://exemple.com/connexion', '//exemple.com', '/\\exemple.com', 'javascript:alert(1)', { $ne: null }]) {
+  for (const redirect of ['https://exemple.com/connexion', '//exemple.com', '/\\exemple.com', 'javascript:alert(1)', { $ne: null }, '/\t/exemple.com', '/\n/exemple.com', '/\r/exemple.com', '/\x00/exemple.com', '/\x7f/exemple.com', '/collectivity\\x', '/.//exemple.com']) {
     test(`l'admin plateforme ne peut pas créer de lien externe (${JSON.stringify(redirect)})`, async () => {
       const res = await call('POST', '/notification', 'admin', { message: 'Bonjour', user_id: BOB_ID, redirect });
       assert.equal(res.status, 400);
