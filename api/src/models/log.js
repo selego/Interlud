@@ -60,5 +60,8 @@ const Schema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Onglet « Historique » de la fiche utilisateur (super admin) : journal d'un utilisateur, les plus récents d'abord
+Schema.index({ user_id: 1, date: -1 });
+
 const OBJ = mongoose.model(MODELNAME, Schema);
 module.exports = OBJ;
