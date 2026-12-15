@@ -10,6 +10,7 @@ const Collectivity = require('../models/collectivity');
 const EconomicActor = require('../models/economic_actor');
 const UserObject = require('../models/user');
 const UserActionRightObject = require('../models/user_action_right');
+const Log = require('../models/log');
 const config = require('../config');
 const { validatePassword, pickFields } = require('../utils');
 const { BREVO_TEMPLATES } = require('../utils/constants');
@@ -22,6 +23,7 @@ const brevo = require('../services/brevo');
 const microsoftGraph = require('../services/microsoftGraph');
 const joptimiz = require('../services/joptimiz');
 const { capture } = require('../services/sentry');
+const { loginDates } = require('../utils/firstLogin');
 
 // Durée de session : 7 jours (audit SEC-10), identique pour le JWT et le cookie
 const SESSION_DURATION_DAYS = 7;
@@ -268,7 +270,7 @@ router.post('/signin', async (req, res) => {
     let economicActor = null;
     if (user.role === 'economic_actor') economicActor = await EconomicActor.findById(user.economic_actor_id);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -370,7 +372,7 @@ router.get('/sso/joptimiz', async (req, res) => {
     }
     if (user.status === 'inactive') return res.redirect(`${config.APP_URL}/auth?sso_error=${encodeURIComponent(ERROR_CODES.ACCOUNT_INACTIVE)}`);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -386,7 +388,7 @@ router.get('/sso/joptimiz', async (req, res) => {
 router.get('/signin_token', passport.authenticate(['user', 'admin'], { session: false }), async (req, res) => {
   try {
     const { user } = req;
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -482,6 +484,45 @@ router.post('/reset_password', passport.authenticate('user', { session: false })
     obj.set({ password: req.body.newPassword });
     await obj.save();
     return res.status(200).send({ ok: true, user: obj });
+  } catch (error) {
+    capture(error);
+    return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
+  }
+});
+
+// Historique d'un utilisateur (super admin) : dates de compte et de connexion, puis ses modifications de données, les plus récentes d'abord
+const HISTORY_PAGE_SIZE = 20;
+router.get('/:id/history', passport.authenticate('admin', { session: false }), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+    const user = await UserObject.findById(req.params.id);
+    if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const query = { user_id: String(user._id) };
+    const total = await Log.countDocuments(query);
+    const logs = await Log.find(query)
+      .sort({ date: -1, _id: -1 })
+      .skip((page - 1) * HISTORY_PAGE_SIZE)
+      .limit(HISTORY_PAGE_SIZE);
+
+    return res.status(200).send({
+      ok: true,
+      data: {
+        dates: {
+          created_at: user.createdAt,
+          invitation_sent_at: user.invitation_sent_at,
+          invitation_accepted_at: user.invitation_accepted_at,
+          first_login_at: user.first_login_at,
+          last_login_at: user.last_login_at,
+          status: user.status,
+        },
+        logs,
+        total,
+        page,
+        per_page: HISTORY_PAGE_SIZE,
+      },
+    });
   } catch (error) {
     capture(error);
     return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
@@ -1031,7 +1072,7 @@ router.post('/invite-accepted', async (req, res) => {
     if (!user.invitation_token_expires || new Date(user.invitation_token_expires) < new Date()) return res.status(400).send({ ok: false, code: ERROR_CODES.INVITATION_TOKEN_EXPIRED });
     if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
-    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), last_login_at: new Date() };
+    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), ...loginDates(user) };
     // CGU acceptées via la case du formulaire d'invitation : évite de réafficher la modale juste après
     if (rgpd_accepted === true) updateData.rgpd_accepted_at = new Date();
 

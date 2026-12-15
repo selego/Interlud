@@ -27,6 +27,7 @@ const Schema = new mongoose.Schema(
     invitation_token_expires: { type: Date },
     invitation_sent_at: { type: Date },
     invitation_accepted_at: { type: Date },
+    first_login_at: { type: Date },
     last_login_at: { type: Date },
     notifications_email: { type: Boolean, default: true },
     notifications_push: { type: Boolean, default: true },
