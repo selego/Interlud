@@ -268,7 +268,7 @@ export default function List() {
 
 // Actions de la charte de logistique urbaine de la collectivité (importées du fichier des chartes), regroupées par
 // catégorie de charte : lien vers l'action déjà créée, sinon création via la fenêtre « Ajouter » (nom pré-rempli).
-// Sans bouton : ligne non quantifiable (grisée), ou comprise dans l'action d'une autre ligne (covered_by, calculé par l'API).
+// Sans bouton : ligne non quantifiable (grisée, sans statut), ou comprise dans l'action d'une autre ligne (covered_by, calculé par l'API).
 // Aucune action de charte : bloc masqué.
 // Mêmes droits que l'API : lecture pour l'admin plateforme ou un membre approuvé (hors acteur économique),
 // création et lien pour l'admin plateforme ou un administrateur approuvé de la collectivité.
@@ -335,7 +335,7 @@ const CharterActions = ({ collectivity, user }) => {
             ...items.map((charterAction) => (
               <tr key={charterAction._id} className={`border-t border-gray-100 ${charterAction.is_quantifiable ? "text-gray-800" : "bg-gray-100 text-gray-600 italic"}`}>
                 <td className="px-4 py-3 text-sm leading-snug">{charterAction.name}</td>
-                <td className="px-4 py-3 text-sm text-gray-600">{charterAction.status ? getStatusLabel(charterAction.status) : "-"}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{charterAction.is_quantifiable && (charterAction.status ? getStatusLabel(charterAction.status) : "-")}</td>
                 <td className="px-4 py-3 text-right">
                   {!charterAction.is_quantifiable && <span className="text-sm">Action non quantifiable</span>}
                   {charterAction.covered_by && <p className="text-sm text-gray-600 leading-snug">Comprise dans l'action «&nbsp;{charterAction.covered_by.name}&nbsp;»</p>}
