@@ -91,11 +91,12 @@ const canInvite = (reqUser, { economicActor, collectivity }) => {
 };
 
 // Rôle d'un utilisateur dont l'accès à une collectivité est ouvert : le premier en devient administrateur.
-// Les super admins et les acteurs économiques ne sont jamais promus, et un super admin membre ne compte pas comme administrateur.
+// Les super admins et les acteurs économiques ne sont jamais promus. Un super admin membre ou un compte désactivé
+// (dont les comptes anonymisés) ne compte pas comme administrateur.
 // À appeler avant d'enregistrer l'adhésion : l'utilisateur concerné ne peut alors pas être compté lui-même.
 const openedAccessRole = async (accountRole, collectivityId) => {
   if (accountRole !== 'user') return 'user';
-  const admins = await UserObject.find({ role: { $ne: 'admin' }, collectivities: { $elemMatch: { id: String(collectivityId), role: 'admin', status: 'approved' } } });
+  const admins = await UserObject.find({ role: { $ne: 'admin' }, status: { $ne: 'inactive' }, collectivities: { $elemMatch: { id: String(collectivityId), role: 'admin', status: 'approved' } } });
   return admins.length ? 'user' : 'admin';
 };
 
