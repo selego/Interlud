@@ -333,7 +333,7 @@ const CharterActions = ({ collectivity, user }) => {
               <td colSpan={3} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{category}</td>
             </tr>,
             ...items.map((charterAction) => (
-              <tr key={charterAction._id} className={`border-t border-gray-100 ${charterAction.is_quantifiable ? "text-gray-800" : "bg-gray-100 text-gray-600 italic"}`}>
+              <tr key={charterAction._id} className={`border-t ${charterAction.is_quantifiable ? "border-gray-100 text-gray-800" : "border-gray-200 bg-gray-100 text-gray-600 italic"}`}>
                 <td className="px-4 py-3 text-sm leading-snug">{charterAction.name}</td>
                 <td className="px-4 py-3 text-sm text-gray-600">{charterAction.is_quantifiable && (charterAction.status ? getStatusLabel(charterAction.status) : "-")}</td>
                 <td className="px-4 py-3 text-right">

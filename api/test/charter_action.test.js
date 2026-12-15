@@ -371,7 +371,7 @@ describe('PUT /charter_action/:id', () => {
   after(() => server.close());
 
   beforeEach(() => {
-    charter = { _id: CHARTER_ID, collectivity_id: 'col-a', name: 'Action de charte', created_action_id: null };
+    charter = { _id: CHARTER_ID, collectivity_id: 'col-a', name: 'Action de charte', is_quantifiable: true, created_action_id: null };
     linked = undefined;
     lines = [];
   });
@@ -384,6 +384,12 @@ describe('PUT /charter_action/:id', () => {
     lines = [charter, line('rm', MULTIMODAL, 'C2', { collectivity_id: 'col-b' })];
     assert.equal((await link('memberAB', ACTION_A)).status, 200);
     assert.equal(linked, ACTION_A);
+  });
+
+  test('ligne non quantifiable : refusé', async () => {
+    charter = line(CHARTER_ID, 'Sensibiliser les acteurs', null);
+    assert.equal((await link('memberAB', ACTION_A)).status, 400);
+    assert.equal(linked, undefined);
   });
 
   test('administrateur de la collectivité : lien vers une action de la même collectivité', async () => {

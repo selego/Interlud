@@ -43,7 +43,7 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
 
 // Lien action de charte → action créée à partir d'elle : admin plateforme ou administrateur approuvé de la collectivité
 // (mêmes droits que la création d'action), pour une action de la collectivité appartenant à cette même collectivité.
-// Seul created_action_id est écrit, une seule fois. Une ligne comprise dans l'action d'une autre ligne ne peut pas être liée.
+// Seul created_action_id est écrit, une seule fois. Une ligne non quantifiable ou comprise dans l'action d'une autre ligne ne peut pas être liée.
 router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     if (!isObjectId(req.params.id) || !isObjectId(req.body.created_action_id)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
@@ -52,6 +52,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
     if (!charterAction) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
     if (req.user.role === 'economic_actor' || !canCreateAction(req.user, charterAction.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     if (charterAction.created_action_id) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    if (!charterAction.is_quantifiable) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     if ((await findCoverage([charterAction])).has(String(charterAction._id))) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
     // Action introuvable ou hors de la collectivité : même réponse, sans indiquer laquelle
