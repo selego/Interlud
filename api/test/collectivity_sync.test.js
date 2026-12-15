@@ -75,10 +75,10 @@ describe('compareCollectivities', () => {
 
 describe('splitRemovable', () => {
   test('seules les obsolètes totalement vides sont supprimables, les autres sont refusées', () => {
-    const obsolete = [db('empty', 'Vide', 1), db('users', 'Avec membres', 2), db('values', 'Avec valeurs', 3), db('unknown', 'Non comptée', 4)];
-    const zero = { users: 0, actions: 0, charterActions: 0, indicatorValues: 0 };
-    const { removable, refused } = splitRemovable(obsolete, { empty: zero, users: { ...zero, users: 2 }, values: { ...zero, indicatorValues: 5 } });
+    const obsolete = [db('empty', 'Vide', 1), db('users', 'Avec membres', 2), db('values', 'Avec valeurs', 3), db('ea', 'Avec acteur économique', 5), db('unknown', 'Non comptée', 4)];
+    const zero = { users: 0, actions: 0, charterActions: 0, indicatorValues: 0, economicActors: 0 };
+    const { removable, refused } = splitRemovable(obsolete, { empty: zero, users: { ...zero, users: 2 }, values: { ...zero, indicatorValues: 5 }, ea: { ...zero, economicActors: 1 } });
     assert.deepEqual(removable.map((c) => c._id), ['empty']);
-    assert.deepEqual(refused.map((c) => c._id), ['users', 'values', 'unknown']);
+    assert.deepEqual(refused.map((c) => c._id), ['users', 'values', 'ea', 'unknown']);
   });
 });

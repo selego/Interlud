@@ -95,12 +95,12 @@ function compareCollectivities(masterRows, dbCollectivities) {
   return { missing, groupings, renamed, obsolete };
 }
 
-// Sépare les collectivités obsolètes supprimables (aucun utilisateur, action, action de charte ni valeur) des autres.
-// usage : { [collectivityId]: { users, actions, charterActions, indicatorValues } }
+// Sépare les collectivités obsolètes supprimables (aucun utilisateur, action, action de charte, valeur ni acteur économique) des autres.
+// usage : { [collectivityId]: { users, actions, charterActions, indicatorValues, economicActors } }
 function splitRemovable(obsolete, usage) {
   const isEmpty = (c) => {
     const counts = usage[String(c._id)];
-    return Boolean(counts) && !counts.users && !counts.actions && !counts.charterActions && !counts.indicatorValues;
+    return Boolean(counts) && !counts.users && !counts.actions && !counts.charterActions && !counts.indicatorValues && !counts.economicActors;
   };
   return { removable: obsolete.filter(isEmpty), refused: obsolete.filter((c) => !isEmpty(c)) };
 }

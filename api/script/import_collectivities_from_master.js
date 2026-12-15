@@ -9,12 +9,13 @@
 //
 // Rapprochement par SIREN (codgeo) puis par nom. Les regroupements qui partagent le SIREN d'une autre ligne
 // du master ne sont jamais créés. Une collectivité obsolète reliée à un utilisateur, une action, une action de charte
-// ou une valeur d'indicateur n'est jamais supprimée.
+// une valeur d'indicateur ou un acteur économique n'est jamais supprimée.
 const mongoose = require('mongoose');
 const config = require('../src/config');
 const { graphFetch, getSiteId, masterExcelFileId } = require('../src/services/microsoftGraph');
 const Collectivity = require('../src/models/collectivity');
 const User = require('../src/models/user');
+const EconomicActor = require('../src/models/economic_actor');
 const Action = require('../src/models/action');
 const CharterAction = require('../src/models/charter_action');
 const IndicatorValue = require('../src/models/indicator_value');
@@ -22,15 +23,16 @@ const { parseMasterRows, compareCollectivities, splitRemovable } = require('../s
 
 const worksheetName = 'Données EPCI';
 
-const describeCounts = (counts) => `${counts.users} utilisateur(s), ${counts.actions} action(s), ${counts.charterActions} action(s) de charte, ${counts.indicatorValues} valeur(s)`;
+const describeCounts = (counts) => `${counts.users} utilisateur(s), ${counts.actions} action(s), ${counts.charterActions} action(s) de charte, ${counts.indicatorValues} valeur(s), ${counts.economicActors} acteur(s) économique(s)`;
 
 async function countUsage(collectivity) {
   const id = String(collectivity._id);
   return {
     users: await User.countDocuments({ 'collectivities.id': id }),
-    actions: await Action.countDocuments({ collectivity_id: id }),
+    actions: await Action.countDocuments({ $or: [{ collectivity_id: id }, { action_collectivity_id: id }] }),
     charterActions: await CharterAction.countDocuments({ collectivity_id: id }),
     indicatorValues: await IndicatorValue.countDocuments({ collectivity_id: id }),
+    economicActors: await EconomicActor.countDocuments({ 'collectivities.id': id }),
   };
 }
 
