@@ -294,12 +294,14 @@ describe('POST /user_action_right/search', () => {
     assert.equal(query.collectivity_id, undefined);
   });
 
-  test('membre : droits des autres limités à ses collectivités', async () => {
+  test('simple membre : ne lit pas les droits des autres membres', async () => {
     assertOk(await call('/user_action_right/search', 'member', { user_id: users.outsider._id }));
-    assert.deepEqual(lastFind('UserActionRight').collectivity_id, { $in: [COL_A] });
+    assert.deepEqual(lastFind('UserActionRight').collectivity_id, { $in: [] });
+    assertOk(await call('/user_action_right/search', 'member', {}));
+    assert.deepEqual(lastFind('UserActionRight').collectivity_id, { $in: [] });
   });
 
-  test('non-membre : les droits d\'une autre collectivité ne sont pas renvoyés', async () => {
+  test('admin de collectivité : droits des autres limités aux collectivités qu\'il administre', async () => {
     assertOk(await call('/user_action_right/search', 'outsider', { user_id: users.member._id }));
     assert.deepEqual(lastFind('UserActionRight').collectivity_id, { $in: [COL_B] });
     assertOk(await call('/user_action_right/search', 'actor', {}));
