@@ -6,6 +6,7 @@ const Action = require('../models/action');
 const ERROR_CODES = require('../utils/errorCodes');
 const { capture } = require('../services/sentry');
 const { hasInvalidIds } = require('../utils/search');
+const { memberCollectivityIds } = require('../utils/collectivityAccess');
 
 // Seuls un admin plateforme ou un administrateur approuvé de la collectivité peuvent gérer ses droits
 const canManageCollectivity = (user, collectivityId) =>
@@ -41,6 +42,8 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
     const limit = req.body.limit || 50;
     const skip = req.body.offset || 0;
     if (req.body.user_id) query.user_id = req.body.user_id;
+    // Hors admin plateforme : seuls les droits des collectivités dont l'utilisateur est membre approuvé
+    if (req.user.role !== 'admin') query.collectivity_id = { $in: memberCollectivityIds(req.user) };
     const total = await UserActionRight.countDocuments(query);
     const data = await UserActionRight.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit);
     return res.status(200).send({ ok: true, data, total });
