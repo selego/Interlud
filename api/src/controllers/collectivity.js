@@ -54,9 +54,9 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
     if (req.body.search) query.name = searchRegex(req.body.search);
     const limit = req.body.limit || 50;
     const skip = req.body.offset || 0;
-    // Liste fermée des tris autorisés : toute autre valeur retombe sur le tri par défaut
-    const sortBy = pickSortField(req.body.sortBy, ['createdAt', 'updatedAt', 'name', 'department', 'population', 'action_count'], 'createdAt');
-    const sortOrder = req.body.sortOrder === 'asc' ? 1 : -1;
+    // Liste fermée des tris autorisés : toute autre valeur retombe sur le tri par défaut (ordre alphabétique)
+    const sortBy = pickSortField(req.body.sortBy, ['createdAt', 'updatedAt', 'name', 'department', 'population', 'action_count'], 'name');
+    const sortOrder = req.body.sortOrder === 'desc' ? -1 : 1;
     const total = await Collectivity.countDocuments(query);
 
     if (sortBy === 'action_count') {
@@ -72,7 +72,9 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
     // La collectivité de démonstration passe en fin de liste : les autres sont paginées d'abord, elle vient juste après la dernière
     const othersQuery = { ...query, $nor: [{ name: DEMO_COLLECTIVITY_NAME }] };
     const othersTotal = await Collectivity.countDocuments(othersQuery);
+    // Collation française : les noms accentués sont classés avec leur lettre de base (« Évry » avec les « E »)
     const data = await Collectivity.find(othersQuery)
+      .collation({ locale: 'fr' })
       .sort({ [sortBy]: sortOrder })
       .skip(skip)
       .limit(limit);

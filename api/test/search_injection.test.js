@@ -30,6 +30,7 @@ const chain = () => {
       captured.sort = s;
       return query;
     },
+    collation: () => query,
     skip: () => query,
     limit: () => query,
     then: (resolve, reject) => Promise.resolve([]).then(resolve, reject),
@@ -131,16 +132,16 @@ describe('SEC-04 : recherches $regex', () => {
 });
 
 describe('SEC-14 : liste fermée pour les tris', () => {
-  test('collectivité : un champ hors liste retombe sur createdAt', async () => {
-    const res = await post('/collectivity/search', { sortBy: 'sharepoint_folder_id', sortOrder: 'asc' });
+  test('collectivité : un champ hors liste retombe sur le nom', async () => {
+    const res = await post('/collectivity/search', { sortBy: 'sharepoint_folder_id', sortOrder: 'desc' });
     assert.equal(res.status, 200);
-    assert.deepEqual(captured.sort, { createdAt: 1 });
+    assert.deepEqual(captured.sort, { name: -1 });
   });
 
-  test('collectivité : un objet en sortBy retombe sur createdAt', async () => {
+  test('collectivité : un objet en sortBy retombe sur le nom (A→Z)', async () => {
     const res = await post('/collectivity/search', { sortBy: { $gt: '' } });
     assert.equal(res.status, 200);
-    assert.deepEqual(captured.sort, { createdAt: -1 });
+    assert.deepEqual(captured.sort, { name: 1 });
   });
 
   test('collectivité : un champ autorisé est conservé', async () => {
