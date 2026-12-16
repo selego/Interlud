@@ -52,3 +52,9 @@ Sans les variables Azure, l'API fonctionne mais aucune écriture Excel n'a lieu.
 ## Excel / SharePoint
 
 Toute la donnée de calcul vit dans des classeurs Excel sur le SharePoint [Documents partagés](https://selegobv.sharepoint.com/Documents%20partages/Forms/AllItems.aspx) : masters, template d'agrégation, puis un dossier par collectivité. L'ID du master courant est la constante `masterExcelFileId` en tête de `src/services/microsoftGraph.js`. Le détail des workflows (création d'action, synchro différée, agrégation, import / export) est décrit dans la partie [Intégration Excel / SharePoint](../docs/documentation-technique/03-excel-sharepoint.md) de la documentation technique.
+
+## Synchronisation des collectivités avec le master
+
+À lancer à chaque nouvelle version du fichier maître (après mise à jour de `masterExcelFileId`) : `node script/import_collectivities_from_master.js` compare l'onglet « Données EPCI » à la base et affiche un rapport sans rien écrire (collectivités à créer avec leur ligne, collectivités en base absentes du master avec leurs utilisateurs, actions, actions de charte et valeurs).
+Après relecture du rapport, `--write` crée les collectivités absentes ; `--write --remove-obsolete` supprime en plus les collectivités obsolètes totalement vides et liste celles qui sont refusées.
+Le script utilise `MONGODB_ENDPOINT` et les variables Azure de `.env` : vérifier la base visée avant de passer `--write`.
