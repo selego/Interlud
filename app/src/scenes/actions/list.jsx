@@ -268,6 +268,7 @@ export default function List() {
 
 // Actions de la charte de logistique urbaine de la collectivité (importées du fichier des chartes), regroupées par
 // catégorie de charte : lien vers l'action déjà créée, sinon création via la fenêtre « Ajouter » (nom pré-rempli).
+// Sans bouton : ligne non quantifiable (grisée, sans statut), ou comprise dans l'action d'une autre ligne (covered_by, calculé par l'API).
 // Aucune action de charte : bloc masqué.
 // Mêmes droits que l'API : lecture pour l'admin plateforme ou un membre approuvé (hors acteur économique),
 // création et lien pour l'admin plateforme ou un administrateur approuvé de la collectivité.
@@ -316,7 +317,7 @@ const CharterActions = ({ collectivity, user }) => {
           <tr>
             <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Action de votre charte</th>
             <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 w-32">Statut</th>
-            <th className="px-4 py-3 w-48"><span className="sr-only">Action Evalud</span></th>
+            <th className="px-4 py-3 w-64"><span className="sr-only">Action Evalud</span></th>
           </tr>
         </thead>
         <tbody>
@@ -332,16 +333,18 @@ const CharterActions = ({ collectivity, user }) => {
               <td colSpan={3} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{category}</td>
             </tr>,
             ...items.map((charterAction) => (
-              <tr key={charterAction._id} className="border-t border-gray-100">
-                <td className="px-4 py-3 text-sm text-gray-800 leading-snug">{charterAction.name}</td>
-                <td className="px-4 py-3 text-sm text-gray-600">{charterAction.status ? getStatusLabel(charterAction.status) : "-"}</td>
+              <tr key={charterAction._id} className={`border-t ${charterAction.is_quantifiable ? "border-gray-100 text-gray-800" : "border-gray-200 bg-gray-100 text-gray-600 italic"}`}>
+                <td className="px-4 py-3 text-sm leading-snug">{charterAction.name}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">{charterAction.is_quantifiable && (charterAction.status ? getStatusLabel(charterAction.status) : "-")}</td>
                 <td className="px-4 py-3 text-right">
-                  {charterAction.created_action_id && (
-                    <button type="button" onClick={() => navigate(`/actions/${charterAction.created_action_id}/dashboard`)} className="text-sm font-semibold text-primary-green underline hover:no-underline">
+                  {!charterAction.is_quantifiable && <span className="text-sm">Action non quantifiable</span>}
+                  {charterAction.covered_by && <p className="text-sm text-gray-600 leading-snug">Comprise dans l'action «&nbsp;{charterAction.covered_by.name}&nbsp;»</p>}
+                  {charterAction.is_quantifiable && (charterAction.created_action_id || charterAction.covered_by?.created_action_id) && (
+                    <button type="button" onClick={() => navigate(`/actions/${charterAction.created_action_id || charterAction.covered_by.created_action_id}/dashboard`)} className="text-sm font-semibold text-primary-green underline hover:no-underline">
                       Voir l'action
                     </button>
                   )}
-                  {!charterAction.created_action_id && canCreateCharterAction(user, collectivity) && (
+                  {charterAction.is_quantifiable && !charterAction.created_action_id && !charterAction.covered_by && canCreateCharterAction(user, collectivity) && (
                     <button
                       type="button"
                       onClick={() => setSelected(charterAction)}

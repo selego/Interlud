@@ -2,12 +2,15 @@
 // Actions de charte :
 // - règles du script d'import (catégorie → fiche, LUD+, statut, territoire, garde-fou de la base, upsert) ;
 // - POST /charter_action/search : admin plateforme, ou collectivités dont l'utilisateur est membre approuvé ;
-// - PUT /charter_action/:id : lien vers l'action créée, mêmes droits que la création d'action, même collectivité, une seule fois.
+// - PUT /charter_action/:id : lien vers l'action créée, mêmes droits que la création d'action, même collectivité, une seule fois ;
+// - cyclologistique comptée dans la fiche Report modal (C2) : lignes comprises dans l'action d'une autre, script de correction.
 // Lancer : npm test (aucune connexion MongoDB nécessaire, le modèle est simulé en mémoire).
 process.env.SECRET = 'test-secret';
 
 const { test, describe, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('path');
+const { spawnSync } = require('child_process');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const jwt = require('jsonwebtoken');
@@ -16,6 +19,11 @@ const User = require('../src/models/user');
 const CharterAction = require('../src/models/charter_action');
 const Action = require('../src/models/action');
 const { worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, mongoHosts, buildUpsert, resolveTerritory, normalizeText } = require('../script/import_charter_actions');
+const { mapCycloLines } = require('../script/map_cyclologistique_charter_actions');
+
+const CYCLO = 'Accompagner le développement de la cyclologistique';
+const CYCLO_FONCIER = 'Réserver du foncier pour la logistique, Accompagner le développement de la cyclologistique';
+const MULTIMODAL = "Accompagner le développement d'opportunités multimodales (fluvial, ferroviaire)";
 
 describe("Script d'import : règles de conversion", () => {
   test('catégorie de charte → fiche, apostrophes typographiques et espaces finales tolérées', () => {
@@ -24,6 +32,12 @@ describe("Script d'import : règles de conversion", () => {
     assert.equal(worksheetForCategory('Accompagner le développement d’opportunités multimodales (fluvial, ferroviaire)'), 'C2');
     assert.equal(worksheetForCategory('  Penser les flux logistiques liés au e-commerce  '), 'C9');
     assert.equal(worksheetForCategory('Mettre en œuvre une ZFE-m'), 'B3');
+  });
+
+  test('cyclologistique → fiche Report modal, seule ou avec la réserve de foncier', () => {
+    assert.equal(worksheetForCategory(CYCLO), 'C2');
+    assert.equal(worksheetForCategory(` ${CYCLO_FONCIER}  `), 'C2');
+    assert.equal(worksheetForCategory('Réserver du foncier pour la logistique'), null);
   });
 
   test('catégorie sans fiche → non quantifiable', () => {
@@ -128,19 +142,49 @@ const users = {
 
 User.findOne = async (query) => Object.values(users).find((u) => u._id === query._id) || null;
 
+// Collection simulée : seules les étapes utilisées par l'API et le script sont interprétées, dans l'ordre du pipeline
+let lines = [];
 let matched;
-CharterAction.countDocuments = async () => 0;
+const matches = (line, filter) => Object.entries(filter).every(([key, value]) => (value?.$in ? value.$in.includes(line[key] ?? null) : (line[key] ?? null) === value));
+const stages = {
+  $match: (rows, filter) => rows.filter((l) => matches(l, filter)),
+  $addFields: (rows, fields) => rows.map((l) => ({ ...l, status_rank: fields.status_rank.$indexOfArray[0].indexOf(l.status) })),
+  $sort: (rows, keys) =>
+    [...rows].sort((a, b) =>
+      Object.keys(keys).reduce((order, key) => order || (typeof a[key] === 'number' ? a[key] - b[key] : String(a[key] ?? '').localeCompare(String(b[key] ?? ''), 'fr')), 0),
+    ),
+  $skip: (rows, n) => rows.slice(n),
+  $limit: (rows, n) => rows.slice(0, n),
+  $project: (rows) => rows.map(({ status_rank, ...l }) => l),
+};
+CharterAction.countDocuments = async (query) => lines.filter((l) => matches(l, query)).length;
 CharterAction.aggregate = (pipeline) => ({
   collation: async () => {
-    matched = pipeline[0].$match;
-    return [];
+    matched ??= pipeline[0].$match;
+    return pipeline.reduce((rows, stage) => stages[Object.keys(stage)[0]](rows, Object.values(stage)[0]), lines.map((l) => ({ ...l })));
   },
+});
+
+// Lignes fictives : sheet null = non quantifiable
+const line = (_id, charter_category, sheet, fields = {}) => ({
+  _id,
+  collectivity_id: 'col-a',
+  collectivity_name: 'Agglo Exemple',
+  name: `Ligne ${_id}`,
+  charter_category,
+  excel_worksheetname: sheet,
+  global_action_id: sheet && `global-${sheet}`,
+  is_quantifiable: !!sheet,
+  status: 'upcoming',
+  created_action_id: null,
+  ...fields,
 });
 
 let server;
 let baseUrl;
 
 const search = async (who, body = {}) => {
+  matched = undefined;
   const response = await fetch(`${baseUrl}/charter_action/search`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(who ? { Authorization: `JWT ${jwt.sign({ _id: users[who]._id }, process.env.SECRET)}` } : {}) },
@@ -167,6 +211,7 @@ describe('POST /charter_action/search', () => {
 
   beforeEach(() => {
     matched = undefined;
+    lines = [];
   });
 
   test('sans connexion : refusé', async () => {
@@ -175,16 +220,16 @@ describe('POST /charter_action/search', () => {
 
   test('admin plateforme : toutes les collectivités, ou celle demandée', async () => {
     assert.equal((await search('admin')).status, 200);
-    assert.deepEqual(matched, { is_quantifiable: true });
+    assert.deepEqual(matched, {});
     assert.equal((await search('admin', { collectivity_id: 'col-z' })).status, 200);
-    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: 'col-z' });
+    assert.deepEqual(matched, { collectivity_id: 'col-z' });
   });
 
   test('membre approuvé : limité à ses collectivités', async () => {
     assert.equal((await search('memberAB')).status, 200);
-    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: { $in: ['col-a', 'col-b'] } });
+    assert.deepEqual(matched, { collectivity_id: { $in: ['col-a', 'col-b'] } });
     assert.equal((await search('memberA', { collectivity_id: 'col-a' })).status, 200);
-    assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: 'col-a' });
+    assert.deepEqual(matched, { collectivity_id: 'col-a' });
   });
 
   test("collectivité dont l'utilisateur n'est pas membre approuvé : refusé", async () => {
@@ -199,13 +244,85 @@ describe('POST /charter_action/search', () => {
   test('sans adhésion approuvée ou compte acteur économique : liste vide', async () => {
     for (const who of ['pendingA', 'aeRoleMemberA', 'aeOwner']) {
       assert.equal((await search(who)).status, 200);
-      assert.deepEqual(matched, { is_quantifiable: true, collectivity_id: { $in: [] } }, who);
+      assert.deepEqual(matched, { collectivity_id: { $in: [] } }, who);
     }
   });
 
   test('identifiant de collectivité qui n’est pas une chaîne : refusé', async () => {
     assert.equal((await search('memberA', { collectivity_id: { $ne: null } })).status, 400);
     assert.equal(matched, undefined);
+  });
+
+  // { _id de la ligne couverte: covered_by } pour les lignes renvoyées
+  const covered = async (who, body) => Object.fromEntries((await search(who, body)).body.data.filter((l) => 'covered_by' in l).map((l) => [l._id, l.covered_by]));
+
+  test('action non quantifiable : renvoyée, à sa place dans l’ordre des catégories', async () => {
+    lines = [line('3', 'Créer des espaces logistiques urbains', 'C3'), line('2', 'Autre catégorie', null), line('1', 'Améliorer la voirie', null)];
+    const res = await search('memberA', { collectivity_id: 'col-a' });
+    assert.deepEqual(
+      res.body.data.map((l) => [l._id, l.is_quantifiable]),
+      [
+        ['1', false],
+        ['2', false],
+        ['3', true],
+      ],
+    );
+    assert.equal(res.body.total, 3);
+  });
+
+  test('cyclologistique avec une action Report modal : comprise dans celle-ci, créée ou non', async () => {
+    lines = [line('cyclo-1', CYCLO, 'C2'), line('cyclo-2', CYCLO_FONCIER, 'C2'), line('rm', MULTIMODAL, 'C2')];
+    const expected = { _id: 'rm', name: 'Ligne rm', created_action_id: null };
+    assert.deepEqual(await covered('memberA', {}), { 'cyclo-1': expected, 'cyclo-2': expected });
+    lines[2].created_action_id = ACTION_A;
+    assert.deepEqual(await covered('memberA', {}), { 'cyclo-1': { ...expected, created_action_id: ACTION_A }, 'cyclo-2': { ...expected, created_action_id: ACTION_A } });
+  });
+
+  test('plusieurs actions Report modal : la première affichée, ou celle déjà créée ; elles gardent leur bouton', async () => {
+    lines = [line('cyclo', CYCLO, 'C2'), line('rm-b', MULTIMODAL, 'C2'), line('rm-a', MULTIMODAL, 'C2'), line('rm-c', MULTIMODAL, 'C2', { status: 'completed' })];
+    assert.deepEqual(await covered('memberA', {}), { cyclo: { _id: 'rm-c', name: 'Ligne rm-c', created_action_id: null } });
+    lines[1].created_action_id = ACTION_A;
+    assert.deepEqual(await covered('memberA', {}), { cyclo: { _id: 'rm-b', name: 'Ligne rm-b', created_action_id: ACTION_A } });
+  });
+
+  test('cyclologistique seule : la première garde son bouton, les autres sont comprises dans celle-ci', async () => {
+    lines = [line('cyclo-3', CYCLO_FONCIER, 'C2'), line('cyclo-2', CYCLO, 'C2'), line('cyclo-1', CYCLO, 'C2')];
+    const first = { _id: 'cyclo-1', name: 'Ligne cyclo-1', created_action_id: null };
+    assert.deepEqual(await covered('memberA', {}), { 'cyclo-2': first, 'cyclo-3': first });
+    lines[0].created_action_id = ACTION_A;
+    const created = { _id: 'cyclo-3', name: 'Ligne cyclo-3', created_action_id: ACTION_A };
+    assert.deepEqual(await covered('memberA', {}), { 'cyclo-1': created, 'cyclo-2': created });
+  });
+
+  test('cyclologistique déjà créée : jamais comprise dans une autre', async () => {
+    lines = [line('cyclo', CYCLO, 'C2', { created_action_id: ACTION_A }), line('rm', MULTIMODAL, 'C2', { created_action_id: ACTION_B })];
+    assert.deepEqual(await covered('memberA', {}), {});
+  });
+
+  test('cyclologistique encore sans fiche : ni comprise, ni référente', async () => {
+    lines = [line('cyclo-1', CYCLO, null), line('cyclo-2', CYCLO, 'C2')];
+    assert.deepEqual(await covered('memberA', {}), {});
+  });
+
+  test('plusieurs collectivités : chaque charte est calculée séparément', async () => {
+    lines = [line('cyclo-a', CYCLO, 'C2'), line('rm-a', MULTIMODAL, 'C2'), line('cyclo-b1', CYCLO, 'C2', { collectivity_id: 'col-b' }), line('cyclo-b2', CYCLO, 'C2', { collectivity_id: 'col-b' })];
+    const expected = { 'cyclo-a': { _id: 'rm-a', name: 'Ligne rm-a', created_action_id: null }, 'cyclo-b2': { _id: 'cyclo-b1', name: 'Ligne cyclo-b1', created_action_id: null } };
+    assert.deepEqual(await covered('memberAB', {}), expected);
+    assert.deepEqual(await covered('admin', {}), expected);
+  });
+
+  test('pagination : la ligne référente peut être sur une autre page', async () => {
+    lines = [line('cyclo-1', CYCLO, 'C2'), line('cyclo-2', CYCLO, 'C2'), line('rm', MULTIMODAL, 'C2')];
+    const rm = { _id: 'rm', name: 'Ligne rm', created_action_id: null };
+    assert.deepEqual(await covered('memberA', { limit: 1 }), {});
+    assert.deepEqual(await covered('memberA', { limit: 1, offset: 1 }), { 'cyclo-1': rm });
+    assert.deepEqual(await covered('memberA', { limit: 1, offset: 2 }), { 'cyclo-2': rm });
+    lines.pop();
+    assert.deepEqual(await covered('memberA', { limit: 1 }), {});
+    assert.deepEqual(await covered('memberA', { limit: 1, offset: 1 }), { 'cyclo-2': { _id: 'cyclo-1', name: 'Ligne cyclo-1', created_action_id: null } });
+    // Référente sur la page suivante
+    lines[1].created_action_id = ACTION_A;
+    assert.deepEqual(await covered('memberA', { limit: 1 }), { 'cyclo-1': { _id: 'cyclo-2', name: 'Ligne cyclo-2', created_action_id: ACTION_A } });
   });
 });
 
@@ -254,8 +371,25 @@ describe('PUT /charter_action/:id', () => {
   after(() => server.close());
 
   beforeEach(() => {
-    charter = { _id: CHARTER_ID, collectivity_id: 'col-a', name: 'Action de charte', created_action_id: null };
+    charter = { _id: CHARTER_ID, collectivity_id: 'col-a', name: 'Action de charte', is_quantifiable: true, created_action_id: null };
     linked = undefined;
+    lines = [];
+  });
+
+  test("ligne comprise dans l'action d'une autre ligne : refusé ; la ligne référente reste liable", async () => {
+    charter = line(CHARTER_ID, CYCLO, 'C2');
+    lines = [charter, line('rm', MULTIMODAL, 'C2')];
+    assert.equal((await link('memberAB', ACTION_A)).status, 400);
+    assert.equal(linked, undefined);
+    lines = [charter, line('rm', MULTIMODAL, 'C2', { collectivity_id: 'col-b' })];
+    assert.equal((await link('memberAB', ACTION_A)).status, 200);
+    assert.equal(linked, ACTION_A);
+  });
+
+  test('ligne non quantifiable : refusé', async () => {
+    charter = line(CHARTER_ID, 'Sensibiliser les acteurs', null);
+    assert.equal((await link('memberAB', ACTION_A)).status, 400);
+    assert.equal(linked, undefined);
   });
 
   test('administrateur de la collectivité : lien vers une action de la même collectivité', async () => {
@@ -299,5 +433,86 @@ describe('PUT /charter_action/:id', () => {
     assert.equal((await link('memberAB', ACTION_A, '64b000000000000000000099')).status, 404);
     assert.equal((await link('memberAB', '64b000000000000000000098')).status, 404);
     assert.equal(linked, undefined);
+  });
+});
+
+describe('Script de correction des lignes de cyclologistique', () => {
+  let globals;
+  let updates;
+  let output;
+  const log = console.log;
+
+  before(() => {
+    Action.find = async (filter) => globals.filter((g) => matches(g, filter));
+    CharterAction.updateMany = async (filter, update) => {
+      updates++;
+      const found = lines.filter((l) => matches(l, filter));
+      for (const l of found) Object.assign(l, update.$set);
+      return { modifiedCount: found.length };
+    };
+  });
+
+  beforeEach(() => {
+    globals = [
+      { _id: 'global-C2', type: 'global', excel_worksheetname: 'C2' },
+      { _id: 'action-c2', type: 'custom', excel_worksheetname: 'C2' },
+    ];
+    updates = 0;
+    output = '';
+    lines = [
+      line('cyclo-1', CYCLO, null),
+      line('cyclo-2', CYCLO_FONCIER, null),
+      line('rm', MULTIMODAL, 'C2'),
+      line('autre', 'Organiser un atelier de sensibilisation', null),
+      line('cyclo-b', CYCLO, null, { collectivity_id: 'col-b', collectivity_name: 'Métropole Exemple' }),
+    ];
+  });
+
+  const run = async (args) => {
+    console.log = (...values) => (output += `${values.join(' ')}\n`);
+    try {
+      return await mapCycloLines(args);
+    } finally {
+      console.log = log;
+    }
+  };
+
+  test('simulation : liste par collectivité avec la ligne référente, aucune écriture', async () => {
+    const initial = structuredClone(lines);
+    assert.deepEqual(await run({ write: false }), { found: 3, modified: 0 });
+    assert.equal(updates, 0);
+    assert.deepEqual(lines, initial);
+    assert.match(output, /Agglo Exemple : 2 ligne/);
+    assert.match(output, /Ligne cyclo-1 → comprise dans « Ligne rm »/);
+    assert.match(output, /Métropole Exemple : 1 ligne/);
+    assert.match(output, /Ligne cyclo-b → garde le bouton/);
+  });
+
+  test('écriture : seulement les trois champs des lignes de cyclologistique sans fiche, relance sans effet', async () => {
+    const expected = lines.map((l) => (l._id.startsWith('cyclo') ? { ...l, excel_worksheetname: 'C2', global_action_id: 'global-C2', is_quantifiable: true } : { ...l }));
+    assert.deepEqual(await run({ write: true }), { found: 3, modified: 3 });
+    assert.deepEqual(lines, expected);
+    assert.deepEqual(await run({ write: true }), { found: 0, modified: 0 });
+    assert.equal(updates, 1);
+    assert.deepEqual(lines, expected);
+  });
+
+  test('fiche Report modal absente ou en double : erreur, aucune écriture', async () => {
+    globals = [];
+    await assert.rejects(run({ write: true }), /introuvable/);
+    globals = ['x', 'y'].map((_id) => ({ _id, type: 'global', excel_worksheetname: 'C2' }));
+    await assert.rejects(run({ write: true }), /2 exemplaires/);
+    assert.equal(updates, 0);
+  });
+
+  test('sans --uri, ou écriture hors base locale sans --allow-remote : refusé avant toute connexion', () => {
+    const script = path.join(__dirname, '..', 'script', 'map_cyclologistique_charter_actions.js');
+    const noUri = spawnSync(process.execPath, [script, '--write'], { encoding: 'utf8' });
+    assert.equal(noUri.status, 1);
+    assert.match(noUri.stderr, /Usage/);
+    const remote = spawnSync(process.execPath, [script, '--write', '--uri', 'mongodb://user:secret@db.example.invalid/evalud'], { encoding: 'utf8' });
+    assert.equal(remote.status, 1);
+    assert.match(remote.stderr, /Refus : la base db\.example\.invalid/);
+    assert.doesNotMatch(remote.stderr + remote.stdout, /secret/);
   });
 });
