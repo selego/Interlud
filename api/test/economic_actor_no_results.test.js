@@ -1,8 +1,10 @@
 /* eslint-env node */
-// Les acteurs économiques ne voient pas le tableau de bord collectif (accueil, synthèse, comparaison, export) : ces routes
+// Les acteurs économiques ne voient pas le tableau de bord collectif (synthèse, comparaison, export, et l'accueil hors exception du 17/12) : ces routes
 // leur renvoient 403 et restent accessibles à un membre de collectivité et à l'admin.
 // Exception (décision du 24/11) : ils voient les résultats de leurs propres actions (tableau de bord de l'action et de la
 // fiche du catalogue qui regroupe leurs remplissages), jamais ceux d'une autre organisation ni de la collectivité.
+// Exception (décision du 17/12) : un compte acteur économique rattaché à une organisation voit aussi sur l'accueil
+// (/excel/home_aggregation) les résultats de ses propres actions, dans les collectivités dont il est membre.
 // Lancer : npm test (aucune connexion MongoDB ni Microsoft Graph nécessaire, les modèles sont simulés en mémoire).
 process.env.SECRET = 'test-secret';
 
@@ -16,7 +18,7 @@ const User = require('../src/models/user');
 const Action = require('../src/models/action');
 const Collectivity = require('../src/models/collectivity');
 const EconomicActor = require('../src/models/economic_actor');
-const { ACTION_GAINS_RANGES } = require('../src/services/aggregationReader');
+const { ACTION_GAINS_RANGES, ACTION_EMISSIONS_RANGES } = require('../src/services/aggregationReader');
 
 // Microsoft Graph simulé : on note le classeur d'agrégation lu, sans aucun appel externe
 const graph = require('../src/services/microsoftGraph');
@@ -111,7 +113,8 @@ after(() => server.close());
 
 for (const path of RESULT_ROUTES) {
   describe(`POST ${path}`, () => {
-    test('un acteur économique est refusé (403 FORBIDDEN)', async () => {
+    // L'accueil d'un compte acteur économique rattaché à une organisation est testé à part (ses propres actions)
+    if (path !== '/excel/home_aggregation') test('un acteur économique est refusé (403 FORBIDDEN)', async () => {
       const res = await call(path, 'ae', { collectivity_id: 'col-a', collectivity: { _id: 'col-a' }, action_ids: ['act-ae1'], fileId: 'f-1' });
       assert.equal(res.status, 403);
       assert.equal(res.body.ok, false);
@@ -251,5 +254,80 @@ describe("Résultats des actions d'un acteur économique", () => {
 
   test('POST /dashboard/synthese : la synthèse du territoire reste refusée', async () => {
     assertForbidden(await call('/dashboard/synthese', 'ae', { collectivity_id: 'col-a' }));
+  });
+});
+
+// Accueil (décision du 17/12) : le compte acteur économique lit le classeur d'agrégation de son organisation pour la
+// collectivité ciblée et seulement ses actions ; les autres comptes acteurs économiques restent refusés.
+describe("Accueil d'un acteur économique : résultats de ses propres actions", () => {
+  const homeBody = (id = 'col-a') => ({ collectivity: { _id: id } });
+
+  test("POST /excel/home_aggregation : lit le classeur et les actions de son organisation", async () => {
+    findQueries.length = 0;
+    graphCalls.length = 0;
+    // Une action de son organisation sur une feuille connue : la route lit le classeur de son organisation
+    const find = Action.find;
+    Action.find = (query) => {
+      findQueries.push(query);
+      const result = Promise.resolve([{ _id: 'act-ae1', name: 'Action AE', excel_worksheetname: Object.keys(ACTION_EMISSIONS_RANGES)[0] }]);
+      result.sort = () => result;
+      return result;
+    };
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    Action.find = find;
+    assert.deepEqual([...new Set(graphCalls)], ['file-ea-1']);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(findQueries.length, 1);
+    assert.equal(findQueries[0].owner, 'economic_actor');
+    assert.equal(findQueries[0].economic_actor_id, 'ea-1');
+    assert.equal(findQueries[0].collectivity_id, 'col-a');
+  });
+
+  test("POST /excel/home_aggregation : refusé sur une collectivité dont il n'est pas membre", async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'ae', homeBody('col-b')));
+  });
+
+  test("POST /excel/home_aggregation : 404 si son organisation n'est pas rattachée à la collectivité", async () => {
+    economicActors[0].collectivities = [];
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
+    assert.equal(res.status, 404);
+  });
+
+  test("POST /excel/home_aggregation : sans fichier d'agrégation pour son organisation, erreur métier sans lecture de classeur", async () => {
+    economicActors[0].collectivities = [{ id: 'col-a' }];
+    graphCalls.length = 0;
+    // La collectivité a son propre classeur et une action sur une feuille connue : aucun repli sur ce classeur
+    const findById = Collectivity.findById;
+    const find = Action.find;
+    Collectivity.findById = async () => ({ aggregation_excel_file_id: 'file-col-a' });
+    Action.find = () => {
+      const result = Promise.resolve([{ _id: 'act-col', name: 'Action collectivité', excel_worksheetname: Object.keys(ACTION_EMISSIONS_RANGES)[0] }]);
+      result.sort = () => result;
+      return result;
+    };
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    Collectivity.findById = findById;
+    Action.find = find;
+    economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, false);
+    assert.equal(graphCalls.length, 0);
+  });
+
+  test('POST /excel/home_aggregation : un acteur économique sans organisation, non approuvé ou par collectivité reste refusé', async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'aeNoOrg', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'aePending', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'formerAe', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'aeInCol', homeBody()));
+  });
+
+  test("POST /excel/home_aggregation : un identifiant de collectivité sous forme d'objet est refusé", async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'ae', { collectivity: { _id: { $ne: null } } }));
+  });
+
+  test('POST /excel/compare_actions : la comparaison reste refusée', async () => {
+    assertForbidden(await call('/excel/compare_actions', 'ae', { collectivity: { _id: 'col-a' }, action_ids: ['act-ae1'] }));
   });
 });
