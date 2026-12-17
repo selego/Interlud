@@ -18,7 +18,7 @@ const User = require('../src/models/user');
 const Action = require('../src/models/action');
 const Collectivity = require('../src/models/collectivity');
 const EconomicActor = require('../src/models/economic_actor');
-const { ACTION_GAINS_RANGES } = require('../src/services/aggregationReader');
+const { ACTION_GAINS_RANGES, ACTION_EMISSIONS_RANGES } = require('../src/services/aggregationReader');
 
 // Microsoft Graph simulé : on note le classeur d'agrégation lu, sans aucun appel externe
 const graph = require('../src/services/microsoftGraph');
@@ -264,7 +264,18 @@ describe("Accueil d'un acteur économique : résultats de ses propres actions", 
 
   test("POST /excel/home_aggregation : lit le classeur et les actions de son organisation", async () => {
     findQueries.length = 0;
+    graphCalls.length = 0;
+    // Une action de son organisation sur une feuille connue : la route lit le classeur de son organisation
+    const find = Action.find;
+    Action.find = (query) => {
+      findQueries.push(query);
+      const result = Promise.resolve([{ _id: 'act-ae1', name: 'Action AE', excel_worksheetname: Object.keys(ACTION_EMISSIONS_RANGES)[0] }]);
+      result.sort = () => result;
+      return result;
+    };
     const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    Action.find = find;
+    assert.deepEqual([...new Set(graphCalls)], ['file-ea-1']);
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, true);
     assert.equal(findQueries.length, 1);
@@ -282,6 +293,16 @@ describe("Accueil d'un acteur économique : résultats de ses propres actions", 
     const res = await call('/excel/home_aggregation', 'ae', homeBody());
     economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
     assert.equal(res.status, 404);
+  });
+
+  test("POST /excel/home_aggregation : sans fichier d'agrégation pour son organisation, erreur métier sans lecture de classeur", async () => {
+    economicActors[0].collectivities = [{ id: 'col-a' }];
+    graphCalls.length = 0;
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, false);
+    assert.equal(graphCalls.length, 0);
   });
 
   test('POST /excel/home_aggregation : un acteur économique sans organisation, non approuvé ou par collectivité reste refusé', async () => {
