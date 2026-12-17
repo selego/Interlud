@@ -24,4 +24,12 @@ function areActionResultsHidden(user, action, collectivityId) {
   return !(action.owner === 'economic_actor' && action.economic_actor_id === user.economic_actor_id);
 }
 
-module.exports = { areResultsHidden, areActionResultsHidden };
+// Exception (décision du 17/12) : sur l'accueil, un compte acteur économique rattaché à une organisation voit les résultats
+// de ses propres actions dans la collectivité ciblée (la route lit le fichier d'agrégation de son organisation et filtre
+// sur ses actions). Les autres comptes acteurs économiques (rôle par collectivité, sans organisation) restent masqués.
+function areHomeResultsHidden(user, collectivityId) {
+  if (!areResultsHidden(user, collectivityId)) return false;
+  return !(user.role === 'economic_actor' && user.economic_actor_id);
+}
+
+module.exports = { areResultsHidden, areActionResultsHidden, areHomeResultsHidden };

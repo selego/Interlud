@@ -19,3 +19,11 @@ export function areActionResultsHidden(user, action, collectivity) {
   if (action?.type === "global") return false
   return !(action?.owner === "economic_actor" && action.economic_actor_id === user.economic_actor_id)
 }
+
+// Exception (décision du 17/12), même règle que l'API : sur l'accueil, un compte acteur économique rattaché à une organisation
+// voit les résultats de ses propres actions dans la collectivité courante. Les tableaux des autres collectivités restent masqués
+// (il n'y a accès qu'aux collectivités dont il est membre).
+export function areHomeResultsHidden(user, collectivity) {
+  if (!areResultsHidden(user, collectivity)) return false
+  return !(user?.role === "economic_actor" && user.economic_actor_id)
+}

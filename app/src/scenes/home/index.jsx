@@ -4,7 +4,7 @@ import api from "@/services/api"
 import toast from "react-hot-toast"
 import useStore from "@/services/store"
 import ResultsHidden from "@/components/ResultsHidden"
-import { areResultsHidden } from "@/utils/results"
+import { areHomeResultsHidden } from "@/utils/results"
 import Loader from "@/components/loader"
 import LoadError from "@/components/LoadError"
 
@@ -45,10 +45,13 @@ const fmtGain = (v) => `${v > 0 ? "+" : ""}${fmtNum(v)}`
 // Lecture en clair d'un écart à la référence
 const sensGain = (v, unit) => (v < 0 ? `baisse d'émissions de ${fmtNum(-v)} ${unit}` : v > 0 ? `hausse d'émissions de ${fmtNum(v)} ${unit}` : "aucun écart d'émissions")
 
-// Actions retenues par /excel/home_aggregation (types custom/reference portés par la collectivité, brouillons compris)
-// dont l'ex post est saisi : leurs feuilles Excel forment le périmètre du réalisé.
-const getSheetsWithExpost = (actions) =>
-  new Set(actions.filter((a) => ["custom", "reference"].includes(a.type) && a.owner === "collectivity" && a.completion_expost > 0).map((a) => a.excel_worksheetname))
+// Actions retenues par /excel/home_aggregation (types custom/reference, brouillons compris), dont l'ex post est saisi :
+// leurs feuilles Excel forment le périmètre du réalisé. Même filtre que l'API : les actions de son organisation pour
+// un compte acteur économique, celles de la collectivité sinon.
+const isHomeAction = (user) => (a) =>
+  user?.role === "economic_actor" ? a.owner === "economic_actor" && a.economic_actor_id === user.economic_actor_id : a.owner === "collectivity"
+const getSheetsWithExpost = (actions, user) =>
+  new Set(actions.filter((a) => ["custom", "reference"].includes(a.type) && isHomeAction(user)(a) && a.completion_expost > 0).map((a) => a.excel_worksheetname))
 
 // Gains = écart à la référence (négatif = baisse d'émissions). Le réalisé et sa cible ne comptent que les feuilles
 // dont l'ex post est saisi (sans ex post, la série expost peut recopier la référence) ; gainPrevTotal couvre toutes les feuilles.
@@ -167,11 +170,11 @@ export default function Home() {
     setData(null)
     setAggregationFailed(false)
     setAllActions([])
-    // Les acteurs économiques ne voient aucun résultat : pas d'agrégation (route refusée par l'API), donc pas de chargement
-    setLoadingData(!areResultsHidden(user, collectivity))
+    // Résultats masqués (acteur économique sans organisation ou par collectivité) : pas d'agrégation (route refusée par l'API)
+    setLoadingData(!areHomeResultsHidden(user, collectivity))
     const load = async () => {
       await fetchActions()
-      if (areResultsHidden(user, collectivity)) return
+      if (areHomeResultsHidden(user, collectivity)) return
       await fetchHomeAggregation()
     }
     load()
@@ -197,7 +200,7 @@ export default function Home() {
 
   // /excel/home_aggregation agrège par feuille Excel les actions portées par la collectivité
   const allSheets = new Set((data?.emissions?.GES?.actions || []).map((a) => a.code))
-  const sheetsWithExpost = new Set([...getSheetsWithExpost(allActions)].filter((code) => allSheets.has(code)))
+  const sheetsWithExpost = new Set([...getSheetsWithExpost(allActions, user)].filter((code) => allSheets.has(code)))
   // Précision de périmètre seulement si une partie des actions n'a pas d'ex post
   const perimetre = sheetsWithExpost.size === allSheets.size ? null : `${sheetsWithExpost.size > 1 ? `les ${sheetsWithExpost.size} actions` : "l'action"} dont l'ex post est saisi (${allSheets.size} action${allSheets.size > 1 ? "s" : ""} au total)`
   const indicators = data ? buildIndicators(data.emissions, sheetsWithExpost) : []
@@ -250,19 +253,19 @@ export default function Home() {
 
         {onboardingSteps.every((s) => s.done) && (
         <>
-        {areResultsHidden(user, collectivity) && (
+        {areHomeResultsHidden(user, collectivity) && (
           <div className="mb-6">
             <ResultsHidden />
           </div>
         )}
 
-        {!areResultsHidden(user, collectivity) && loadingData && !data && <DashboardSkeleton />}
+        {!areHomeResultsHidden(user, collectivity) && loadingData && !data && <DashboardSkeleton />}
 
-        {!areResultsHidden(user, collectivity) && !loadingData && aggregationFailed && !data && (
+        {!areHomeResultsHidden(user, collectivity) && !loadingData && aggregationFailed && !data && (
           <LoadError message="Le chargement des résultats a échoué." onRetry={fetchHomeAggregation} />
         )}
 
-        {!areResultsHidden(user, collectivity) && data && indicator && (
+        {!areHomeResultsHidden(user, collectivity) && data && indicator && (
         <>
         {/* Hero narratif */}
         <div className="rounded-[20px] p-8 mb-6 border" style={{ background: "linear-gradient(135deg, #F9FFFC 0%, #fff 60%)", borderColor: "#D9EFE3" }}>
@@ -373,8 +376,8 @@ export default function Home() {
         )}
 
         {/* Bas — 2 colonnes (une seule quand le Top 5 est masqué) */}
-        <div className={`grid ${areResultsHidden(user, collectivity) ? "grid-cols-1" : "grid-cols-[2fr_1fr]"} gap-5 mb-8`}>
-          {!areResultsHidden(user, collectivity) && (
+        <div className={`grid ${areHomeResultsHidden(user, collectivity) ? "grid-cols-1" : "grid-cols-[2fr_1fr]"} gap-5 mb-8`}>
+          {!areHomeResultsHidden(user, collectivity) && (
           <div className="card-shadow rounded-2xl p-6 bg-white">
             <SectionLabel sub="Classement par gain GES réel — cumulé sur la période, actions dont l'ex post est saisi">
               Top 5 actions contributrices

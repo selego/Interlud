@@ -3,6 +3,8 @@
 // leur renvoient 403 et restent accessibles à un membre de collectivité et à l'admin.
 // Exception (décision du 24/11) : ils voient les résultats de leurs propres actions (tableau de bord de l'action et de la
 // fiche du catalogue qui regroupe leurs remplissages), jamais ceux d'une autre organisation ni de la collectivité.
+// Exception (décision du 17/12) : un compte acteur économique rattaché à une organisation voit aussi sur l'accueil
+// (/excel/home_aggregation) les résultats de ses propres actions, dans les collectivités dont il est membre.
 // Lancer : npm test (aucune connexion MongoDB ni Microsoft Graph nécessaire, les modèles sont simulés en mémoire).
 process.env.SECRET = 'test-secret';
 
@@ -111,7 +113,8 @@ after(() => server.close());
 
 for (const path of RESULT_ROUTES) {
   describe(`POST ${path}`, () => {
-    test('un acteur économique est refusé (403 FORBIDDEN)', async () => {
+    // L'accueil d'un compte acteur économique rattaché à une organisation est testé à part (ses propres actions)
+    if (path !== '/excel/home_aggregation') test('un acteur économique est refusé (403 FORBIDDEN)', async () => {
       const res = await call(path, 'ae', { collectivity_id: 'col-a', collectivity: { _id: 'col-a' }, action_ids: ['act-ae1'], fileId: 'f-1' });
       assert.equal(res.status, 403);
       assert.equal(res.body.ok, false);
@@ -251,5 +254,48 @@ describe("Résultats des actions d'un acteur économique", () => {
 
   test('POST /dashboard/synthese : la synthèse du territoire reste refusée', async () => {
     assertForbidden(await call('/dashboard/synthese', 'ae', { collectivity_id: 'col-a' }));
+  });
+});
+
+// Accueil (décision du 17/12) : le compte acteur économique lit le classeur d'agrégation de son organisation pour la
+// collectivité ciblée et seulement ses actions ; les autres comptes acteurs économiques restent refusés.
+describe("Accueil d'un acteur économique : résultats de ses propres actions", () => {
+  const homeBody = (id = 'col-a') => ({ collectivity: { _id: id } });
+
+  test("POST /excel/home_aggregation : lit le classeur et les actions de son organisation", async () => {
+    findQueries.length = 0;
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(findQueries.length, 1);
+    assert.equal(findQueries[0].owner, 'economic_actor');
+    assert.equal(findQueries[0].economic_actor_id, 'ea-1');
+    assert.equal(findQueries[0].collectivity_id, 'col-a');
+  });
+
+  test("POST /excel/home_aggregation : refusé sur une collectivité dont il n'est pas membre", async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'ae', homeBody('col-b')));
+  });
+
+  test("POST /excel/home_aggregation : 404 si son organisation n'est pas rattachée à la collectivité", async () => {
+    economicActors[0].collectivities = [];
+    const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
+    assert.equal(res.status, 404);
+  });
+
+  test('POST /excel/home_aggregation : un acteur économique sans organisation, non approuvé ou par collectivité reste refusé', async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'aeNoOrg', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'aePending', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'formerAe', homeBody()));
+    assertForbidden(await call('/excel/home_aggregation', 'aeInCol', homeBody()));
+  });
+
+  test("POST /excel/home_aggregation : un identifiant de collectivité sous forme d'objet est refusé", async () => {
+    assertForbidden(await call('/excel/home_aggregation', 'ae', { collectivity: { _id: { $ne: null } } }));
+  });
+
+  test('POST /excel/compare_actions : la comparaison reste refusée', async () => {
+    assertForbidden(await call('/excel/compare_actions', 'ae', { collectivity: { _id: 'col-a' }, action_ids: ['act-ae1'] }));
   });
 });
