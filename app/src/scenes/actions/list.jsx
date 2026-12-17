@@ -269,6 +269,7 @@ export default function List() {
 // Actions de la charte de logistique urbaine de la collectivité (importées du fichier des chartes), regroupées par
 // catégorie de charte : lien vers l'action déjà créée, sinon création via la fenêtre « Ajouter » (nom pré-rempli).
 // Sans bouton : ligne non quantifiable (grisée, sans statut), ou comprise dans l'action d'une autre ligne (covered_by, calculé par l'API).
+// Lignes de cyclologistique rattachées à Report modal (in_report_modal) : mention permanente sous le nom, créées ou non.
 // Aucune action de charte : bloc masqué.
 // Mêmes droits que l'API : lecture pour l'admin plateforme ou un membre approuvé (hors acteur économique),
 // création et lien pour l'admin plateforme ou un administrateur approuvé de la collectivité.
@@ -334,7 +335,17 @@ const CharterActions = ({ collectivity, user }) => {
             </tr>,
             ...items.map((charterAction) => (
               <tr key={charterAction._id} className={`border-t ${charterAction.is_quantifiable ? "border-gray-100 text-gray-800" : "border-gray-200 bg-gray-100 text-gray-600 italic"}`}>
-                <td className="px-4 py-3 text-sm leading-snug">{charterAction.name}</td>
+                <td className="px-4 py-3 text-sm leading-snug">
+                  {charterAction.name}
+                  {charterAction.in_report_modal && (
+                    <div className="mt-1.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary-green bg-[#F2FAF5] py-0.5 pl-0.5 pr-2.5 text-xs not-italic text-[#1A6E5A]">
+                        <span className="rounded-full bg-secondary-green px-1.5 py-0.5 text-[11px] font-bold leading-none text-primary-green">C2</span>
+                        Incluse dans la fiche Report modal
+                      </span>
+                    </div>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-sm text-gray-600">{charterAction.is_quantifiable && (charterAction.status ? getStatusLabel(charterAction.status) : "-")}</td>
                 <td className="px-4 py-3 text-right">
                   {!charterAction.is_quantifiable && <span className="text-sm">Action non quantifiable</span>}
