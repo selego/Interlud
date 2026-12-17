@@ -340,7 +340,7 @@ const CharterActions = ({ collectivity, user }) => {
                   {charterAction.in_report_modal && (
                     <div className="mt-1.5">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary-green bg-[#F2FAF5] py-0.5 pl-0.5 pr-2.5 text-xs not-italic text-[#1A6E5A]">
-                        <span className="rounded-full bg-secondary-green px-1.5 py-0.5 text-[11px] font-bold leading-none text-primary-green">C2</span>
+                        <span className="rounded-full bg-secondary-green px-1.5 py-0.5 text-[11px] font-bold leading-none text-[#1A6E5A]">C2</span>
                         Incluse dans la fiche Report modal
                       </span>
                     </div>

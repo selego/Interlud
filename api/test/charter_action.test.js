@@ -310,6 +310,12 @@ describe('POST /charter_action/search', () => {
     assert.deepEqual(Object.fromEntries(data.map((l) => [l._id, l.in_report_modal === true])), { 'cyclo-1': true, 'cyclo-2': true, 'cyclo-sans-fiche': false, rm: false });
   });
 
+  test('mention Report modal : casse et espaces tolérés, pas sur une autre fiche', async () => {
+    lines = [line('casse', CYCLO.toUpperCase(), 'C2'), line('espaces', `  ${CYCLO_FONCIER}  `, 'C2'), line('autre-fiche', CYCLO, 'C3')];
+    const data = (await search('memberA', {})).body.data;
+    assert.deepEqual(Object.fromEntries(data.map((l) => [l._id, l.in_report_modal === true])), { casse: true, espaces: true, 'autre-fiche': false });
+  });
+
   test('cyclologistique seule : la ligne qui garde le bouton porte aussi la mention, avant création', async () => {
     lines = [line('cyclo-1', CYCLO, 'C2'), line('cyclo-2', CYCLO, 'C2')];
     const data = (await search('memberA', {})).body.data;
