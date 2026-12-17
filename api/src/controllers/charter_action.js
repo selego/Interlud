@@ -6,11 +6,12 @@ const Action = require('../models/action');
 const ERROR_CODES = require('../utils/errorCodes');
 const { capture } = require('../services/sentry');
 const { canCreateAction, isObjectId } = require('../utils/collectivityAccess');
-const { DISPLAY_ORDER_STAGES, DISPLAY_COLLATION, findCoverage } = require('../utils/charterCoverage');
+const { DISPLAY_ORDER_STAGES, DISPLAY_COLLATION, REPORT_MODAL_WORKSHEET, isCyclo, findCoverage } = require('../utils/charterCoverage');
 
 // Actions de charte : admin plateforme, ou collectivités dont l'utilisateur est membre approuvé (hors adhésion d'acteur économique,
 // la charte est celle de la collectivité). Un compte acteur économique n'y a pas accès.
 // covered_by : ligne de cyclologistique comprise dans l'action Report modal d'une autre ligne de la même charte.
+// in_report_modal : ligne de cyclologistique rattachée à la fiche Report modal (mention affichée en permanence, créée ou non).
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     if (req.body.collectivity_id !== undefined && typeof req.body.collectivity_id !== 'string') return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
@@ -34,7 +35,12 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
       { $project: { status_rank: 0 } },
     ]).collation(DISPLAY_COLLATION);
     const coverage = await findCoverage(data);
-    return res.status(200).send({ ok: true, data: data.map((line) => (coverage.has(String(line._id)) ? { ...line, covered_by: coverage.get(String(line._id)) } : line)), total });
+    const withMentions = (line) => ({
+      ...line,
+      ...(isCyclo(line) && line.excel_worksheetname === REPORT_MODAL_WORKSHEET ? { in_report_modal: true } : {}),
+      ...(coverage.has(String(line._id)) ? { covered_by: coverage.get(String(line._id)) } : {}),
+    });
+    return res.status(200).send({ ok: true, data: data.map(withMentions), total });
   } catch (error) {
     capture(error);
     return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });

@@ -304,6 +304,28 @@ describe('POST /charter_action/search', () => {
     assert.deepEqual(await covered('memberA', {}), {});
   });
 
+  test('cyclologistique sur Report modal : mention sur chaque ligne, référente et créée comprises', async () => {
+    lines = [line('cyclo-1', CYCLO, 'C2'), line('cyclo-2', CYCLO_FONCIER, 'C2', { created_action_id: ACTION_A }), line('cyclo-sans-fiche', CYCLO, null), line('rm', MULTIMODAL, 'C2')];
+    const data = (await search('memberA', {})).body.data;
+    assert.deepEqual(Object.fromEntries(data.map((l) => [l._id, l.in_report_modal === true])), { 'cyclo-1': true, 'cyclo-2': true, 'cyclo-sans-fiche': false, rm: false });
+  });
+
+  test('mention Report modal : casse et espaces tolérés, pas sur une autre fiche', async () => {
+    lines = [line('casse', CYCLO.toUpperCase(), 'C2'), line('espaces', `  ${CYCLO_FONCIER}  `, 'C2'), line('autre-fiche', CYCLO, 'C3')];
+    const data = (await search('memberA', {})).body.data;
+    assert.deepEqual(Object.fromEntries(data.map((l) => [l._id, l.in_report_modal === true])), { casse: true, espaces: true, 'autre-fiche': false });
+  });
+
+  test('cyclologistique seule : la ligne qui garde le bouton porte aussi la mention, avant création', async () => {
+    lines = [line('cyclo-1', CYCLO, 'C2'), line('cyclo-2', CYCLO, 'C2')];
+    const data = (await search('memberA', {})).body.data;
+    const first = data.find((l) => l._id === 'cyclo-1');
+    assert.equal(first.in_report_modal, true);
+    assert.equal('covered_by' in first, false);
+    assert.equal(first.created_action_id ?? null, null);
+    assert.equal(data.find((l) => l._id === 'cyclo-2').in_report_modal, true);
+  });
+
   test('plusieurs collectivités : chaque charte est calculée séparément', async () => {
     lines = [line('cyclo-a', CYCLO, 'C2'), line('rm-a', MULTIMODAL, 'C2'), line('cyclo-b1', CYCLO, 'C2', { collectivity_id: 'col-b' }), line('cyclo-b2', CYCLO, 'C2', { collectivity_id: 'col-b' })];
     const expected = { 'cyclo-a': { _id: 'rm-a', name: 'Ligne rm-a', created_action_id: null }, 'cyclo-b2': { _id: 'cyclo-b1', name: 'Ligne cyclo-b1', created_action_id: null } };
