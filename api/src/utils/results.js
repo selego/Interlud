@@ -16,7 +16,7 @@ function areResultsHidden(user, collectivityId) {
 // - Action d'un acteur économique : son organisation doit être celle de l'utilisateur.
 // - Fiche du catalogue (tableau de bord regroupant ses remplissages) : les routes lisent le fichier d'agrégation
 //   de son organisation et filtrent sur ses actions.
-// Le tableau de bord collectif (accueil, synthèse, comparaison) reste masqué.
+// La synthèse et la comparaison restent masquées ; l'accueil suit l'exception du 17/12 (areHomeResultsHidden).
 function areActionResultsHidden(user, action, collectivityId) {
   if (!areResultsHidden(user, collectivityId)) return false;
   if (user.role !== 'economic_actor' || !user.economic_actor_id) return true;

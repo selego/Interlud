@@ -12,7 +12,7 @@ export function areResultsHidden(user, collectivity) {
 
 // Exception (décision du 24/11), même règle que l'API : un acteur économique voit les résultats de ses propres actions
 // (action de son organisation, ou fiche du catalogue regroupant ses remplissages pour un compte acteur économique).
-// Le tableau de bord collectif (accueil, comparaison) reste masqué.
+// La comparaison reste masquée ; l'accueil suit l'exception du 17/12 (areHomeResultsHidden).
 export function areActionResultsHidden(user, action, collectivity) {
   if (!areResultsHidden(user, collectivity)) return false
   if (user?.role !== "economic_actor" || !user.economic_actor_id) return true

@@ -198,7 +198,7 @@ export default function Home() {
     },
   ]
 
-  // /excel/home_aggregation agrège par feuille Excel les actions portées par la collectivité
+  // /excel/home_aggregation agrège par feuille Excel les actions de la collectivité, ou celles de son organisation pour un acteur économique
   const allSheets = new Set((data?.emissions?.GES?.actions || []).map((a) => a.code))
   const sheetsWithExpost = new Set([...getSheetsWithExpost(allActions, user)].filter((code) => allSheets.has(code)))
   // Précision de périmètre seulement si une partie des actions n'a pas d'ex post

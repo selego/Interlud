@@ -1,5 +1,5 @@
 /* eslint-env node */
-// Les acteurs économiques ne voient pas le tableau de bord collectif (accueil, synthèse, comparaison, export) : ces routes
+// Les acteurs économiques ne voient pas le tableau de bord collectif (synthèse, comparaison, export, et l'accueil hors exception du 17/12) : ces routes
 // leur renvoient 403 et restent accessibles à un membre de collectivité et à l'admin.
 // Exception (décision du 24/11) : ils voient les résultats de leurs propres actions (tableau de bord de l'action et de la
 // fiche du catalogue qui regroupe leurs remplissages), jamais ceux d'une autre organisation ni de la collectivité.
@@ -298,7 +298,18 @@ describe("Accueil d'un acteur économique : résultats de ses propres actions", 
   test("POST /excel/home_aggregation : sans fichier d'agrégation pour son organisation, erreur métier sans lecture de classeur", async () => {
     economicActors[0].collectivities = [{ id: 'col-a' }];
     graphCalls.length = 0;
+    // La collectivité a son propre classeur et une action sur une feuille connue : aucun repli sur ce classeur
+    const findById = Collectivity.findById;
+    const find = Action.find;
+    Collectivity.findById = async () => ({ aggregation_excel_file_id: 'file-col-a' });
+    Action.find = () => {
+      const result = Promise.resolve([{ _id: 'act-col', name: 'Action collectivité', excel_worksheetname: Object.keys(ACTION_EMISSIONS_RANGES)[0] }]);
+      result.sort = () => result;
+      return result;
+    };
     const res = await call('/excel/home_aggregation', 'ae', homeBody());
+    Collectivity.findById = findById;
+    Action.find = find;
     economicActors[0].collectivities = [{ id: 'col-a', aggregation_excel_file_id: 'file-ea-1' }];
     assert.equal(res.status, 200);
     assert.equal(res.body.ok, false);
