@@ -1,5 +1,6 @@
 /* eslint-env node */
-// Audit Adacis : SEC-13 (option de cookie inutilisée) et QUAL-01 (pas de .lean() ni de .select() dans l'API, règle de api/CLAUDE.md).
+// Audit Adacis : SEC-13 (option de cookie inutilisée), QUAL-01 (pas de .lean() ni de .select() dans l'API, règle de api/CLAUDE.md)
+// et QUAL-17 (écritures groupées toujours attendues avant la réponse).
 // Lancer : npm test (lecture des sources seulement, aucune connexion MongoDB).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,4 +31,13 @@ test('SEC-13 : le cookie de session ne porte plus d’option « origin » factic
   const cookieOptions = userController.code.slice(start, userController.code.indexOf('\n};', start));
   assert.doesNotMatch(cookieOptions, /YOUR PROD URL/);
   assert.doesNotMatch(cookieOptions, /\borigin\s*:/);
+});
+
+test('QUAL-17 : chaque updateMany, deleteMany, insertMany ou bulkWrite de api/src est précédé de await ou return', () => {
+  const hits = sources.flatMap(({ file, code }) => {
+    const all = code.match(/\.\s*(updateMany|deleteMany|insertMany|bulkWrite)\s*\(/g) || [];
+    const waited = code.match(/\b(await|return)\s+[\w$.]+\s*\.\s*(updateMany|deleteMany|insertMany|bulkWrite)\s*\(/g) || [];
+    return all.length === waited.length ? [] : [path.relative(path.join(__dirname, '..'), file)];
+  });
+  assert.deepEqual(hits, []);
 });

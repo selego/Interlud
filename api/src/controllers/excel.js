@@ -8,7 +8,7 @@ const EconomicActor = require('../models/economic_actor');
 const Collectivity = require('../models/collectivity');
 const Action = require('../models/action');
 const ERROR_CODES = require('../utils/errorCodes');
-const { areResultsHidden, areActionResultsHidden } = require('../utils/results');
+const { areResultsHidden, areActionResultsHidden, areHomeResultsHidden } = require('../utils/results');
 const { isApprovedMember, isActionInCollectivity } = require('../utils/collectivityAccess');
 const { hasInvalidIds } = require('../utils/search');
 
@@ -61,8 +61,9 @@ router.post('/action_aggregation', passport.authenticate(['admin', 'user'], { se
 // Les gains (= écart entre deux situations d'émission) sont dérivés côté front.
 router.post('/home_aggregation', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
-    // Les acteurs économiques (rôle global ou dans la collectivité ciblée) ne voient aucun résultat calculé
-    if (areResultsHidden(req.user, req.body.collectivity?._id || req.body.collectivity?.id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    // Un compte acteur économique rattaché à une organisation ne voit que ses propres actions (filtre plus bas) ;
+    // les autres acteurs économiques (rôle dans la collectivité ciblée) ne voient aucun résultat calculé
+    if (areHomeResultsHidden(req.user, req.body.collectivity?._id || req.body.collectivity?.id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     const { collectivity } = req.body;
     if (!collectivity) return res.json({ ok: false, data: { error: 'collectivity is required' } });
     if (!isApprovedMember(req.user, collectivity._id || collectivity.id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });

@@ -14,6 +14,7 @@ const mongoose = require('mongoose');
 const Action = require('../src/models/action');
 const Collectivity = require('../src/models/collectivity');
 const CharterAction = require('../src/models/charter_action');
+const { REPORT_MODAL_WORKSHEET, CYCLO_CATEGORIES, normalizeText } = require('../src/utils/charterCoverage');
 
 // Territoires Asana à traiter à part : nom Asana → nom de la collectivité Evalud, ou null = ne pas importer.
 // Prioritaire sur le fichier de correspondance (Genevois et Grand Douaisis sont résolus par le fichier).
@@ -33,6 +34,8 @@ const CATEGORY_WORKSHEETS = {
   'Améliorer la logistique des chantiers et la desserte temporaire des commerces environnants': 'B4',
   'Avantager les véhicules à faibles émissions (y compris avitaillement)': 'C1',
   "Accompagner le développement d'opportunités multimodales (fluvial, ferroviaire)": 'C2',
+  // La cyclologistique est comptée dans la fiche Report modal
+  ...Object.fromEntries(CYCLO_CATEGORIES.map((category) => [category, REPORT_MODAL_WORKSHEET])),
   'Créer des espaces logistiques urbains': 'C3',
   'Faciliter les livraisons silencieuses en horaire décalé': 'C4',
   "Développer l'utilisation des TC pour le fret": 'C6',
@@ -45,15 +48,6 @@ const LUD_PLUS = { oui: true, non: false };
 
 // Colonnes de l'export Asana (onglet search_results)
 const COLUMNS = { taskId: 'A', name: 'E', projects: 'M', category: 'S', status: 'U', ludPlus: 'BC' };
-
-// Comparaison tolérante : apostrophes typographiques, espaces multiples ou finales, casse
-const normalizeText = (value) =>
-  String(value ?? '')
-    .normalize('NFC')
-    .replace(/[‘’ʼ`´]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
 
 // Sans accents, pour les libellés de statut saisis à la main
 const normalizeLabel = (value) => normalizeText(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -223,7 +217,7 @@ async function main() {
   const blocking = [];
   const globalsBySheet = Object.create(null);
   const globals = await Action.find({ type: 'global', excel_worksheetname: { $in: Object.values(CATEGORY_WORKSHEETS) } });
-  for (const sheet of Object.values(CATEGORY_WORKSHEETS)) {
+  for (const sheet of new Set(Object.values(CATEGORY_WORKSHEETS))) {
     const found = globals.filter((g) => g.excel_worksheetname === sheet);
     if (found.length === 1) globalsBySheet[sheet] = found[0];
     if (found.length === 0) blocking.push(`Fiche du catalogue ${sheet} introuvable`);
@@ -416,4 +410,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { normalizeText, worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, mongoHosts, buildUpsert, resolveTerritory, CATEGORY_WORKSHEETS };
+module.exports = { parseArgs, normalizeText, worksheetForCategory, parseLudPlus, parseStatus, parseTerritory, isLocalMongoUri, mongoHosts, buildUpsert, resolveTerritory, CATEGORY_WORKSHEETS };
