@@ -15,7 +15,7 @@ const config = require('../config');
 const { validatePassword, pickFields } = require('../utils');
 const { BREVO_TEMPLATES } = require('../utils/constants');
 const ERROR_CODES = require('../utils/errorCodes');
-const { searchRegex, isInvalidSearch } = require('../utils/search');
+const { searchRegex, isInvalidSearch, hasInvalidIds } = require('../utils/search');
 const { toSafeFileName } = require('../utils/fileName');
 const Notification = require('../models/notification');
 
@@ -547,6 +547,7 @@ router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
     if (!canSearchUsers(req.user, req.body || {})) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    if (hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     const { search, sort, per_page, page } = req.body || {};
     let query = {};
 

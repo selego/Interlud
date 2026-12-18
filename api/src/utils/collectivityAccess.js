@@ -8,6 +8,13 @@ function isApprovedMember(user, collectivityId) {
   return (user?.collectivities || []).some((c) => c.id === String(collectivityId) && c.status === 'approved');
 }
 
+// Collectivités dont l'utilisateur est membre approuvé (hors admin plateforme, qui n'est pas restreint).
+// Un compte acteur économique ne lit pas les données des collectivités, seulement celles de son organisation.
+function memberCollectivityIds(user) {
+  if (user?.role === 'economic_actor') return [];
+  return (user?.collectivities || []).filter((c) => c.status === 'approved').map((c) => c.id);
+}
+
 // Une fiche du catalogue (type global) n'a pas de collectivité : elle est lue dans le fichier de la collectivité demandée.
 // Toute autre fiche doit appartenir à la collectivité demandée.
 function isActionInCollectivity(action, collectivityId) {
@@ -51,4 +58,4 @@ function propagationScope(user, action) {
 // Identifiant Mongo transmis par le client : une chaîne convertible en ObjectId (ni nombre, ni objet)
 const isObjectId = (id) => typeof id === 'string' && mongoose.isValidObjectId(id);
 
-module.exports = { isApprovedMember, isActionInCollectivity, canEditAction, canReadAction, canCreateAction, propagationScope, isObjectId };
+module.exports = { isApprovedMember, memberCollectivityIds, isActionInCollectivity, canEditAction, canReadAction, canCreateAction, propagationScope, isObjectId };

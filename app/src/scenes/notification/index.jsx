@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import useStore from "@/services/store";
 import Loader from "@/components/loader";
 import { formatDateTimeFr } from "@/utils";
+import { internalPath } from "@/utils/internalPath";
 
 export default function Notification() {
   const { user } = useStore();
@@ -78,9 +79,9 @@ export default function Notification() {
                 )}
                 
                 <div className="flex justify-between items-center">
-                  {notification.redirect && (
+                  {internalPath(notification.redirect) && (
                     <a
-                      href={notification.redirect}
+                      href={internalPath(notification.redirect)}
                       className="text-xs text-blue-600 hover:text-blue-800 underline"
                     >
                       Voir plus
