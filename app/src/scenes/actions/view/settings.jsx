@@ -135,7 +135,7 @@ function IndicatorsTab({ action }) {
 
   const fetchIndicators = async () => {
     try {
-      const ids = [...new Set(indicatorValues.map((v) => v.indicator_id))];
+      const ids = [...new Set(indicatorValues.map((v) => v.indicator_id).filter(Boolean))];
       const { ok, data, code, total } = await api.post(`/indicator/search`, { _id: { $in: ids }, page: filters.page, limit: filters.limit });
       if (!ok) return toast.error(code || "Une erreur est survenue");
       setIndicators(data);

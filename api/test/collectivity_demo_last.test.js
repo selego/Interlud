@@ -40,6 +40,7 @@ Collectivity.find = (query) => {
   let skip = 0;
   let limit = Infinity;
   const chain = {
+    collation: () => chain,
     sort: (s) => {
       const [field, order] = Object.entries(s)[0];
       result = [...result].sort((a, b) => order * (a[field] > b[field] ? 1 : a[field] < b[field] ? -1 : 0));
@@ -89,11 +90,15 @@ before(async () => {
 after(() => server.close());
 
 describe('POST /collectivity/search : collectivité de démonstration en fin de liste', () => {
-  test('tri par défaut (plus récentes en premier) : la démo passe en dernier', async () => {
+  test('tri par défaut (ordre alphabétique) : la démo passe en dernier', async () => {
     const res = await search({});
     assert.equal(res.status, 200);
-    assert.deepEqual(res.names, ['Charlie', 'Bravo', 'Alpha', DEMO_COLLECTIVITY_NAME]);
+    assert.deepEqual(res.names, ['Alpha', 'Bravo', 'Charlie', DEMO_COLLECTIVITY_NAME]);
     assert.equal(res.total, 4);
+  });
+
+  test('tri par date de création : plus récentes en premier, démo en dernier', async () => {
+    assert.deepEqual((await search({ sortBy: 'createdAt', sortOrder: 'desc' })).names, ['Charlie', 'Bravo', 'Alpha', DEMO_COLLECTIVITY_NAME]);
   });
 
   test('tri par nom : ordre alphabétique conservé, démo en dernier', async () => {

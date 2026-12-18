@@ -10,11 +10,12 @@ const Collectivity = require('../models/collectivity');
 const EconomicActor = require('../models/economic_actor');
 const UserObject = require('../models/user');
 const UserActionRightObject = require('../models/user_action_right');
+const Log = require('../models/log');
 const config = require('../config');
 const { validatePassword, pickFields } = require('../utils');
 const { BREVO_TEMPLATES } = require('../utils/constants');
 const ERROR_CODES = require('../utils/errorCodes');
-const { searchRegex, isInvalidSearch } = require('../utils/search');
+const { searchRegex, isInvalidSearch, hasInvalidIds } = require('../utils/search');
 const { toSafeFileName } = require('../utils/fileName');
 const { escapeHtml, accessEmailHTML } = require('../utils/email');
 const Notification = require('../models/notification');
@@ -23,6 +24,10 @@ const brevo = require('../services/brevo');
 const microsoftGraph = require('../services/microsoftGraph');
 const joptimiz = require('../services/joptimiz');
 const { capture } = require('../services/sentry');
+const { loginDates } = require('../utils/firstLogin');
+
+// Dates de connexion : posées uniquement à la connexion, jamais par une mise à jour de profil (même super admin)
+const withoutLoginDates = ({ first_login_at, last_login_at, ...rest } = {}) => rest;
 
 // Durée de session : 7 jours (audit SEC-10), identique pour le JWT et le cookie
 const SESSION_DURATION_DAYS = 7;
@@ -234,7 +239,7 @@ router.post('/signin', async (req, res) => {
     let economicActor = null;
     if (user.role === 'economic_actor') economicActor = await EconomicActor.findById(user.economic_actor_id);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -336,7 +341,7 @@ router.get('/sso/joptimiz', async (req, res) => {
     }
     if (user.status === 'inactive') return res.redirect(`${config.APP_URL}/auth?sso_error=${encodeURIComponent(ERROR_CODES.ACCOUNT_INACTIVE)}`);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -352,7 +357,7 @@ router.get('/sso/joptimiz', async (req, res) => {
 router.get('/signin_token', passport.authenticate(['user', 'admin'], { session: false }), async (req, res) => {
   try {
     const { user } = req;
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -454,6 +459,45 @@ router.post('/reset_password', passport.authenticate('user', { session: false })
   }
 });
 
+// Historique d'un utilisateur (super admin) : dates de compte et de connexion, puis ses modifications de données, les plus récentes d'abord
+const HISTORY_PAGE_SIZE = 20;
+router.get('/:id/history', passport.authenticate('admin', { session: false }), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+    const user = await UserObject.findById(req.params.id);
+    if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const query = { user_id: String(user._id) };
+    const total = await Log.countDocuments(query);
+    const logs = await Log.find(query)
+      .sort({ date: -1, _id: -1 })
+      .skip((page - 1) * HISTORY_PAGE_SIZE)
+      .limit(HISTORY_PAGE_SIZE);
+
+    return res.status(200).send({
+      ok: true,
+      data: {
+        dates: {
+          created_at: user.createdAt,
+          invitation_sent_at: user.invitation_sent_at,
+          invitation_accepted_at: user.invitation_accepted_at,
+          first_login_at: user.first_login_at,
+          last_login_at: user.last_login_at,
+          status: user.status,
+        },
+        logs,
+        total,
+        page,
+        per_page: HISTORY_PAGE_SIZE,
+      },
+    });
+  } catch (error) {
+    capture(error);
+    return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
+  }
+});
+
 router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const data = await UserObject.findOne({ _id: req.params.id });
@@ -469,6 +513,7 @@ router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
     if (!canSearchUsers(req.user, req.body || {})) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    if (hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     const { search, sort, per_page, page } = req.body || {};
     let query = {};
 
@@ -543,7 +588,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
   try {
     const user = await UserObject.findById(req.params.id);
     if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
-    const update = req.user.role === 'admin' ? req.body : getUserUpdate(req.user, user, req.body);
+    const update = req.user.role === 'admin' ? withoutLoginDates(req.body) : getUserUpdate(req.user, user, req.body);
     if (!update) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     const pendingIds = (user.collectivities || []).filter((c) => c?.status === 'pending').map((c) => String(c.id));
     user.set(update);
@@ -572,7 +617,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
 
 router.put('/', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
-    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? req.body : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
+    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? withoutLoginDates(req.body) : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
     res.status(200).send({ ok: true, data });
   } catch (error) {
     if (error.code === 11000) return res.status(409).send({ ok: false, code: ERROR_CODES.USER_ALREADY_REGISTERED });
@@ -997,7 +1042,7 @@ router.post('/invite-accepted', async (req, res) => {
     if (!user.invitation_token_expires || new Date(user.invitation_token_expires) < new Date()) return res.status(400).send({ ok: false, code: ERROR_CODES.INVITATION_TOKEN_EXPIRED });
     if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
-    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), last_login_at: new Date() };
+    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), ...loginDates(user) };
     // CGU acceptées via la case du formulaire d'invitation : évite de réafficher la modale juste après
     if (rgpd_accepted === true) updateData.rgpd_accepted_at = new Date();
 

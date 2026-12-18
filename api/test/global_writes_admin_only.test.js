@@ -243,7 +243,7 @@ describe('Écritures sur /user_action_right', () => {
   });
 
   test('la recherche reste ouverte aux utilisateurs connectés', async () => {
-    const search = await call('POST', '/user_action_right/search', 'member', { user_id: 'u-member' });
+    const search = await call('POST', '/user_action_right/search', 'member', { user_id: '64b7f0c2a1b2c3d4e5f60001' });
     assert.equal(search.status, 200);
   });
 });
