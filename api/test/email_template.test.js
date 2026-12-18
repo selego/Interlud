@@ -66,15 +66,17 @@ test('salutation sans nom : « Bonjour, » (jamais « Bonjour undefined »)', ()
   }
 });
 
-test('pied de page : raison de l’envoi, politique de confidentialité, mention Evalud ; couleurs contrastées', () => {
+test('pied de page : raison de l’envoi, politique de confidentialité, mention Evalud ; couleurs de la charte inchangées', () => {
   const { html } = renderEmail(base);
 
   assert.ok(html.includes(`href="${config.APP_URL}/politique-de-confidentialite"`));
   assert.ok(html.includes(`© ${new Date().getFullYear()} Evalud - Programme InTerLUD+`));
   assert.ok(html.includes(`color: ${SIGNATURE_GREEN};">L'équipe Evalud</strong>`));
   assert.ok(html.includes(`color: ${FOOTER_GREY}`));
-  assert.deepEqual([GREEN, SIGNATURE_GREEN, FOOTER_GREY], ['#218251', '#1E7B4B', '#647464']);
-  assert.ok(!/#2DAC6A|#768776|EVALUD/i.test(html.replace(/Evalud/g, '')));
+  assert.deepEqual([GREEN, SIGNATURE_GREEN, FOOTER_GREY], ['#2DAC6A', '#2DAC6A', '#768776']);
+  assert.ok(!/EVALUD/.test(html.replace(/Evalud/g, '')));
+  assert.ok(!html.includes('linear-gradient'));
+  assert.ok(renderEmail({ ...base, withLogo: true }).html.includes('background-image: linear-gradient(135deg, #2DAC6A 0%, #56BDB8 100%)'));
 });
 
 test('version texte : mêmes champs, sans balise ni entité, avec l’adresse du bouton et le pied de page', () => {

@@ -6,10 +6,12 @@ const config = require('../config');
 // Expéditeur de tous les mails
 const EMAIL_SENDER = { name: 'Evalud', email: 'interlud@selego.co' };
 
-// Couleurs contrastées (WCAG AA) : blanc sur le vert 4,80:1, signature 5,20:1 sur #F9FFFC, pied de page 4,56:1 sur #F5F5F5
-const GREEN = '#218251';
-const SIGNATURE_GREEN = '#1E7B4B';
-const FOOTER_GREY = '#647464';
+// Couleurs de la charte Evalud, identiques aux mails précédents
+const GREEN = '#2DAC6A';
+const SIGNATURE_GREEN = '#2DAC6A';
+const FOOTER_GREY = '#768776';
+// Bandeau des invitations (avec logo) : dégradé vert vers bleu-vert, comme avant ; couleur unie si le client ne gère pas le dégradé
+const INVITATION_GRADIENT = 'linear-gradient(135deg, #2DAC6A 0%, #56BDB8 100%)';
 
 // Logo InTerLUD+ (URL publique, fichier de 467 × 105 px affiché sur 40 px de haut)
 const INTERLUD_LOGO_URL = 'https://www.interlud.green/images/interlud-plus@2x.png';
@@ -113,7 +115,7 @@ const renderEmail = ({
               : ''
           }
             <tr>
-              <td align="center" bgcolor="${GREEN}" style="background-color: ${GREEN}; padding: 40px 30px;${withLogo ? '' : ' border-radius: 12px 12px 0 0;'}">
+              <td align="center" bgcolor="${GREEN}" style="background-color: ${GREEN};${withLogo ? ` background-image: ${INVITATION_GRADIENT};` : ''} padding: 40px 30px;${withLogo ? '' : ' border-radius: 12px 12px 0 0;'}">
                 <h1 style="margin: 0; color: #ffffff; font-family: ${FONT}; font-size: 28px; font-weight: 600; line-height: 1.3;">${escapeHtml(title)}</h1>
               </td>
             </tr>
