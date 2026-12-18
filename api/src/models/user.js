@@ -32,6 +32,12 @@ const Schema = new mongoose.Schema(
     notifications_email: { type: Boolean, default: true },
     notifications_push: { type: Boolean, default: true },
     rgpd_accepted_at: { type: Date },
+
+    // Comptes inactifs (RGPD) : date du mail d'avertissement, puis anonymisation (voir services/inactiveAccounts.js)
+    inactive_warning_sent_at: { type: Date },
+    inactive_warning_email_sent: { type: Boolean },
+    anonymized_at: { type: Date },
+    anonymized_number: { type: Number },
   },
   { timestamps: true },
 );

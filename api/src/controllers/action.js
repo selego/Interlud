@@ -69,7 +69,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
     const logs = [];
     for (const field of Object.keys(updates)) {
-      if (['updatedAt', '__v', 'createdAt', '_id', 'last_modif_by_name', 'last_modif_date', 'last_modif_by_id'].includes(field)) continue;
+      if (['updatedAt', '__v', 'createdAt', '_id', 'last_modif_by_name', 'last_modif_by_email', 'last_modif_date', 'last_modif_by_id'].includes(field)) continue;
       let newValue = updates[field];
       const originalValue = action[field];
 
