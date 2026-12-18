@@ -13,7 +13,12 @@ function renderLinks(text, keyPrefix) {
     const isEmail = part.includes("@") && !part.startsWith("http")
     const href = isEmail ? `mailto:${part}` : part.startsWith("www.") ? `https://${part}` : part
     return (
-      <a key={`${keyPrefix}-${i}`} href={href} className="fr-link" {...(isEmail ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+      <a
+        key={`${keyPrefix}-${i}`}
+        href={href}
+        className="fr-link"
+        {...(isEmail ? {} : { target: "_blank", rel: "noopener noreferrer", title: `${part} - nouvelle fenêtre` })}
+      >
         {part}
       </a>
     )
@@ -62,7 +67,7 @@ export default function LegalDocument({ title, subtitle, blocks }) {
             <thead className="bg-gray-100">
               <tr>
                 {block.table.head.map((cell, i) => (
-                  <th key={i} className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-900">
+                  <th key={i} scope="col" className="border border-gray-300 px-3 py-2 text-left font-semibold text-gray-900">
                     {cell}
                   </th>
                 ))}
@@ -71,11 +76,17 @@ export default function LegalDocument({ title, subtitle, blocks }) {
             <tbody>
               {block.table.rows.map((row, r) => (
                 <tr key={r}>
-                  {row.map((cell, c) => (
-                    <td key={c} className={`border border-gray-300 px-3 py-2 align-top ${c === 0 ? "font-semibold text-gray-900" : ""}`}>
-                      {renderInline(cell)}
-                    </td>
-                  ))}
+                  {row.map((cell, c) =>
+                    c === 0 ? (
+                      <th key={c} scope="row" className="border border-gray-300 px-3 py-2 align-top text-left font-semibold text-gray-900">
+                        {renderInline(cell)}
+                      </th>
+                    ) : (
+                      <td key={c} className="border border-gray-300 px-3 py-2 align-top">
+                        {renderInline(cell)}
+                      </td>
+                    )
+                  )}
                 </tr>
               ))}
             </tbody>
