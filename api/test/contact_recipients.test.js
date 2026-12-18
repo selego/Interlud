@@ -1,6 +1,6 @@
 /* eslint-env node */
 // Formulaire « Contactez-nous » : destinataires lus depuis CONTACT_RECIPIENTS, erreur propre si la variable est vide,
-// champs du formulaire échappés dans le HTML du mail.
+// champs du formulaire échappés dans le HTML du mail, adresse de réponse contrôlée avant l'envoi.
 // Lancer : npm test (aucune connexion MongoDB ni envoi réel : brevo et Sentry sont simulés).
 process.env.SECRET = 'test-secret';
 
@@ -90,7 +90,36 @@ describe('POST /contact', () => {
       { email: 'troisieme@example.com' },
     ]);
     assert.deepEqual(sentEmails[0].options.replyTo, { email: validBody.email, name: validBody.name });
+    assert.deepEqual(sentEmails[0].options.sender, { name: 'Evalud', email: 'interlud@selego.co' });
+    assert.deepEqual(sentEmails[0].options.tags, ['contact']);
+    assert.match(sentEmails[0].html, /^<!DOCTYPE html>/);
+    assert.match(sentEmails[0].options.textContent, /Camille Martin <camille@example\.org>/);
+    assert.match(sentEmails[0].options.textContent, /Bonjour, une question\./);
     assert.equal(captured.length, 0);
+  });
+
+  for (const email of ['pas-une-adresse', 'a@b', 'x@example.org"><img src=x>', 'deux mots@example.org', 'a@@example.org', 'a@b..c', 'a@.b.c', 'a@b.c.', `a@${'x'.repeat(250)}.fr`, ['a@example.org']]) {
+    test(`adresse invalide (${JSON.stringify(email)}) : 400 INVALID_EMAIL sans appel Brevo`, async () => {
+      const res = await post(configured, { ...validBody, email });
+
+      assert.equal(res.status, 400);
+      assert.deepEqual(res.body, { ok: false, code: ERROR_CODES.INVALID_EMAIL });
+      assert.equal(sentEmails.length, 0);
+      assert.equal(captured.length, 0);
+    });
+  }
+
+  test('adresse entourée d’espaces : acceptée et transmise sans les espaces', async () => {
+    const res = await post(configured, { ...validBody, email: '  camille@example.org ' });
+    assert.equal(res.status, 200);
+    assert.equal(sentEmails[0].options.replyTo.email, 'camille@example.org');
+  });
+
+  test('saisie de plusieurs dizaines de milliers de caractères : refusée sans bloquer le serveur', async () => {
+    const start = Date.now();
+    const res = await post(configured, { ...validBody, email: `a@${'.'.repeat(50000)} ` });
+    assert.equal(res.status, 400);
+    assert.ok(Date.now() - start < 500);
   });
 
   for (const [label, getUrl] of [
@@ -109,8 +138,8 @@ describe('POST /contact', () => {
 
   test('les champs du formulaire sont échappés dans le HTML, l’objet reste en texte brut', async () => {
     const res = await post(configured, {
-      name: '<b>Pirate</b>',
-      email: 'x@example.org"><img src=x>',
+      name: '<b>Pirate</b><img src=x>',
+      email: 'x@example.org',
       subject: '<i>Objet</i>',
       message: '<script>alert("x")</script>',
     });

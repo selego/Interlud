@@ -21,6 +21,7 @@ const ERROR_CODES = {
   COLLECTIVITY_ALREADY_EXISTS: 'Collectivité déjà existante',
   MAX_INSTANCES_REACHED: "Nombre maximum d'instances atteint",
   EMAIL_ALREADY_EXIST: 'Cette adresse e-mail existe déjà',
+  INVALID_EMAIL: 'Adresse e-mail invalide',
   USER_NOT_FOUND: 'Utilisateur non trouvé',
   INVITATION_TOKEN_EXPIRED: "Token d'invitation expiré",
   ALREADY_REQUESTED: 'Demande déjà effectuée',
