@@ -18,6 +18,9 @@ const ADMIN_ALERT_RECIPIENTS = (process.env.ADMIN_ALERT_RECIPIENTS || '')
   .map((email) => email.trim())
   .filter(Boolean);
 
+// Traitement quotidien des comptes inactifs (avertissement puis anonymisation) : ne tourne que si « enabled »
+const INACTIVE_ACCOUNTS_JOB = process.env.INACTIVE_ACCOUNTS_JOB || 'disabled';
+
 // SSO Joptimiz (OAuth 2.0) — préprod par défaut, prod : JOPTIMIZ_URL=https://login.joptimiz.green
 const JOPTIMIZ_URL = process.env.JOPTIMIZ_URL || 'https://account.joptimiz.preprod.allohouston.fr';
 const JOPTIMIZ_CLIENT_ID = process.env.JOPTIMIZ_CLIENT_ID || 'evalud';
@@ -34,6 +37,7 @@ const CONFIG = {
   BREVO_KEY,
   CONTACT_RECIPIENTS,
   ADMIN_ALERT_RECIPIENTS,
+  INACTIVE_ACCOUNTS_JOB,
   JOPTIMIZ_URL,
   JOPTIMIZ_CLIENT_ID,
   JOPTIMIZ_CLIENT_SECRET,

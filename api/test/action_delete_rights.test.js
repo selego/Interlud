@@ -269,4 +269,10 @@ describe('PUT /action/:id — droits inchangés', () => {
     assert.equal((await call('PUT', `/action/${ACTION_AE}`, 'aeOther', { name: 'Intruse' })).status, 403);
     assert.equal(store.actions.find((a) => a._id === ACTION_AE).name, 'Renommée');
   });
+  // Seul le super admin envoie le corps complet (les autres passent par ACTION_UPDATABLE_FIELDS)
+  test("l'email et le nom du dernier modificateur renvoyés par l'écran ne sont pas journalisés (données personnelles d'un autre utilisateur)", async () => {
+    const res = await call('PUT', `/action/${ACTION_COL}`, 'admin', { name: 'Renommée', last_modif_by_email: 'autre@exemple.fr', last_modif_by_name: 'Autre' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(store.logs.map((l) => l.field), ['name']);
+  });
 });

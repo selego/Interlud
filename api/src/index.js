@@ -61,6 +61,7 @@ app.use('/charter_action', require('./controllers/charter_action'));
 setupErrorHandler(app);
 app.use(errorHandler(ENVIRONMENT));
 require('./services/passport')(app);
+require('./services/inactiveAccounts').startInactiveAccountsJob();
 
 app.listen(PORT, () => {
   console.log(`App listening on port ${PORT}`);

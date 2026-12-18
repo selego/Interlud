@@ -7,6 +7,7 @@ const ERROR_CODES = require('../utils/errorCodes');
 const { areResultsHidden } = require('../utils/results');
 const { isApprovedMember } = require('../utils/collectivityAccess');
 const { capture } = require('../services/sentry');
+const { hasInvalidIds } = require('../utils/search');
 
 router.post('/synthese', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
@@ -15,6 +16,7 @@ router.post('/synthese', passport.authenticate(['admin', 'user'], { session: fal
     const { collectivity_id } = req.body;
     if (!collectivity_id) return res.json({ ok: false, data: { error: 'collectivity_id is required' } });
     if (!isApprovedMember(req.user, collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    if (hasInvalidIds(req.body, ['collectivity_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
     let query = { collectivity_id, owner: 'collectivity', type: { $ne: 'config' } };
 

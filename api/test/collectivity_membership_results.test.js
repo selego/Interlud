@@ -19,14 +19,14 @@ microsoftGraph.exportExcelFile = async (fileId) => ({ downloadUrl: `https://exam
 
 const users = {
   admin: { _id: 'u-admin', name: 'Admin', role: 'admin', collectivities: [] },
-  member: { _id: 'u-member', name: 'Membre A', role: 'user', collectivities: [{ id: 'col-a', role: 'user', status: 'approved' }] },
-  pending: { _id: 'u-pending', name: 'En attente A', role: 'user', collectivities: [{ id: 'col-a', role: 'user', status: 'pending' }] },
-  outsider: { _id: 'u-outsider', name: 'Membre B', role: 'user', collectivities: [{ id: 'col-b', role: 'user', status: 'approved' }] },
+  member: { _id: 'u-member', name: 'Membre A', role: 'user', collectivities: [{ id: 'c0000000000000000000000a', role: 'user', status: 'approved' }] },
+  pending: { _id: 'u-pending', name: 'En attente A', role: 'user', collectivities: [{ id: 'c0000000000000000000000a', role: 'user', status: 'pending' }] },
+  outsider: { _id: 'u-outsider', name: 'Membre B', role: 'user', collectivities: [{ id: 'c0000000000000000000000b', role: 'user', status: 'approved' }] },
 };
 
 const actions = [
-  { _id: 'act-a', type: 'custom', owner: 'collectivity', collectivity_id: 'col-a', excel_worksheetname: 'INCONNUE', exel_files_prev: [{ excel_file_id: 'file-a' }], excel_files_expost: [] },
-  { _id: 'act-b', type: 'custom', owner: 'collectivity', collectivity_id: 'col-b', excel_worksheetname: 'INCONNUE', exel_files_prev: [{ excel_file_id: 'file-b' }], excel_files_expost: [] },
+  { _id: 'a0000000000000000000000a', type: 'custom', owner: 'collectivity', collectivity_id: 'c0000000000000000000000a', excel_worksheetname: 'INCONNUE', exel_files_prev: [{ excel_file_id: 'file-a' }], excel_files_expost: [] },
+  { _id: 'a0000000000000000000000b', type: 'custom', owner: 'collectivity', collectivity_id: 'c0000000000000000000000b', excel_worksheetname: 'INCONNUE', exel_files_prev: [{ excel_file_id: 'file-b' }], excel_files_expost: [] },
   { _id: 'act-global', type: 'global', excel_worksheetname: 'INCONNUE', exel_files_prev: [], excel_files_expost: [] },
 ];
 
@@ -37,8 +37,8 @@ Action.findOne = async (query) => actions.find((a) => query.$or.some((cond) => [
 // Aucun classeur d'agrégation configuré : les routes s'arrêtent avant tout appel à Microsoft Graph
 Collectivity.findById = async () => null;
 const collectivities = [
-  { _id: 'col-a', aggregation_excel_file_id: 'agg-a' },
-  { _id: 'col-b', aggregation_excel_file_id: 'agg-b' },
+  { _id: 'c0000000000000000000000a', aggregation_excel_file_id: 'agg-a' },
+  { _id: 'c0000000000000000000000b', aggregation_excel_file_id: 'agg-b' },
 ];
 Collectivity.findOne = async (query) => collectivities.find((c) => c.aggregation_excel_file_id === query.aggregation_excel_file_id) || null;
 
@@ -78,12 +78,12 @@ after(() => server.close());
 
 // Corps ciblant col-a : un utilisateur autorisé reçoit une erreur métier (200), sans appel externe
 const COLLECTIVITY_ROUTES = {
-  '/excel/action_aggregation': { collectivity: { _id: 'col-a' }, action: { _id: 'act-a' } },
-  '/excel/home_aggregation': { collectivity: { _id: 'col-a' } },
-  '/excel/parent_action_aggregation': { collectivity: { _id: 'col-a' }, action: { _id: 'act-global' } },
-  '/excel/compare_actions': { collectivity: { _id: 'col-a' }, action_ids: ['act-a'] },
+  '/excel/action_aggregation': { collectivity: { _id: 'c0000000000000000000000a' }, action: { _id: 'a0000000000000000000000a' } },
+  '/excel/home_aggregation': { collectivity: { _id: 'c0000000000000000000000a' } },
+  '/excel/parent_action_aggregation': { collectivity: { _id: 'c0000000000000000000000a' }, action: { _id: 'act-global' } },
+  '/excel/compare_actions': { collectivity: { _id: 'c0000000000000000000000a' }, action_ids: ['a0000000000000000000000a'] },
   '/excel/export': { fileId: 'file-a' },
-  '/dashboard/synthese': { collectivity_id: 'col-a' },
+  '/dashboard/synthese': { collectivity_id: 'c0000000000000000000000a' },
 };
 
 for (const [path, body] of Object.entries(COLLECTIVITY_ROUTES)) {
@@ -109,15 +109,15 @@ for (const [path, body] of Object.entries(COLLECTIVITY_ROUTES)) {
 }
 
 test("POST /excel/action_aggregation : une fiche d'une autre collectivité est refusée, même en ciblant sa propre collectivité", async () => {
-  assertForbidden(await call('/excel/action_aggregation', 'member', { collectivity: { _id: 'col-a' }, action: { _id: 'act-b', collectivity_id: 'col-a' } }));
+  assertForbidden(await call('/excel/action_aggregation', 'member', { collectivity: { _id: 'c0000000000000000000000a' }, action: { _id: 'a0000000000000000000000b', collectivity_id: 'c0000000000000000000000a' } }));
 });
 
 test("POST /excel/parent_action_aggregation : une fiche d'une autre collectivité est refusée", async () => {
-  assertForbidden(await call('/excel/parent_action_aggregation', 'member', { collectivity: { _id: 'col-a' }, action: { _id: 'act-b' } }));
+  assertForbidden(await call('/excel/parent_action_aggregation', 'member', { collectivity: { _id: 'c0000000000000000000000a' }, action: { _id: 'a0000000000000000000000b' } }));
 });
 
 test("POST /excel/compare_actions : une fiche d'une autre collectivité est refusée", async () => {
-  assertForbidden(await call('/excel/compare_actions', 'member', { collectivity: { _id: 'col-a' }, action_ids: ['act-a', 'act-b'] }));
+  assertForbidden(await call('/excel/compare_actions', 'member', { collectivity: { _id: 'c0000000000000000000000a' }, action_ids: ['a0000000000000000000000a', 'a0000000000000000000000b'] }));
 });
 
 test("POST /excel/export : le fichier d'une fiche d'une autre collectivité est refusé", async () => {
@@ -139,10 +139,10 @@ test('POST /excel/export : un fileId qui n\'est pas une chaîne est rejeté sans
 });
 
 test('POST /excel/action_aggregation : déclarer la fiche « global » dans le corps ne contourne pas le contrôle', async () => {
-  assertForbidden(await call('/excel/action_aggregation', 'member', { collectivity: { _id: 'col-a' }, action: { _id: 'act-b', type: 'global' } }));
+  assertForbidden(await call('/excel/action_aggregation', 'member', { collectivity: { _id: 'c0000000000000000000000a' }, action: { _id: 'a0000000000000000000000b', type: 'global' } }));
 });
 
 test('POST /excel/home_aggregation : la collectivité passée par `id` est contrôlée aussi', async () => {
-  assert.equal((await call('/excel/home_aggregation', 'member', { collectivity: { id: 'col-a' } })).status, 200);
-  assertForbidden(await call('/excel/home_aggregation', 'member', { collectivity: { id: 'col-b' } }));
+  assert.equal((await call('/excel/home_aggregation', 'member', { collectivity: { id: 'c0000000000000000000000a' } })).status, 200);
+  assertForbidden(await call('/excel/home_aggregation', 'member', { collectivity: { id: 'c0000000000000000000000b' } }));
 });

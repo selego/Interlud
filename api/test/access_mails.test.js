@@ -70,7 +70,7 @@ const findUsers = (query) => {
   if (query.role && !query.collectivities) return users.filter((u) => u.role === query.role);
   if (query.collectivities) {
     const { id, role, status } = query.collectivities.$elemMatch;
-    return users.filter((u) => u.role !== query.role?.$ne && u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
+    return users.filter((u) => u.role !== query.role?.$ne && (!query.status?.$ne || u.status !== query.status.$ne) && u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
   }
   return users.filter((u) => u.economic_actor_id === query.economic_actor_id && (!query.role || u.role === query.role));
 };
@@ -247,6 +247,17 @@ test("utilisateur approuvé quand la collectivité a déjà un administrateur : 
 test("un super admin membre ou un administrateur non approuvé ne comptent pas : le premier approuvé devient administrateur", async () => {
   userById('u-admin-2').collectivities = [{ id: COL_B, role: 'admin', status: 'approved' }];
   userById('u-admin-col').collectivities.push({ id: COL_B, role: 'admin', status: 'pending' });
+  userById('u-demandeur').collectivities = pendingB();
+
+  const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);
+
+  assert.equal(res.body.data.collectivities[0].role, 'admin');
+});
+
+test("un administrateur désactivé (ex. compte anonymisé) ne compte pas : le premier approuvé devient administrateur", async () => {
+  const inactiveAdmin = userById('u-admin-col');
+  inactiveAdmin.status = 'inactive';
+  inactiveAdmin.collectivities.push({ id: COL_B, role: 'admin', status: 'approved' });
   userById('u-demandeur').collectivities = pendingB();
 
   const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);

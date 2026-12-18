@@ -6,7 +6,7 @@ import { formatCalendarDateFr, formatNumberFr } from "@/utils"
 import Loader from "@/components/loader"
 import LoadError from "@/components/LoadError"
 
-const formatDate = dateString => {
+export const formatDate = dateString => {
   if (!dateString) return "-"
   const date = new Date(dateString)
   return date.toLocaleString("fr-FR", {
@@ -18,13 +18,13 @@ const formatDate = dateString => {
   })
 }
 
-const MODEL_LABELS = {
+export const MODEL_LABELS = {
   action: "Action",
   indicator_value: "Indicateur",
   indicator: "Indicateur"
 }
 
-const OPERATION_LABELS = {
+export const OPERATION_LABELS = {
   add: "Ajout",
   update: "Modification",
   delete: "Suppression",
@@ -35,7 +35,7 @@ const OPERATION_LABELS = {
   remove_expost: "Suppression du fichier ex-post"
 }
 
-const FIELD_LABELS = {
+export const FIELD_LABELS = {
   value: "valeur",
   initially_filled: "indicateur renseigné",
   comment: "commentaire",
@@ -74,7 +74,7 @@ const VALUE_LABELS = {
 const DATE_FIELDS = ["date_start", "date_end"]
 const AMOUNT_FIELDS = ["budget_costs", "financial_aid"]
 
-const formatValue = (value, log) => {
+export const formatValue = (value, log) => {
   if (value === null || value === undefined || value === "") return "vide"
   if (typeof value === "boolean") return value ? "Oui" : "Non"
   // Première saisie d'une date ou d'un montant : le journal la stocke en texte
@@ -86,7 +86,7 @@ const formatValue = (value, log) => {
   return String(value)
 }
 
-const formatSource = source => ({
+export const formatSource = source => ({
   'manual': 'Manuel',
   'import_excel': 'Import Excel',
   'default_value': 'Valeur par défaut',
