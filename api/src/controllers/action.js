@@ -18,7 +18,7 @@ const { writeDraftFlag, warmSessionsForAction } = require('../services/excelSync
 const { refreshDefaultsAfterSync } = require('../services/excelDefaults');
 const { pickFields } = require('../utils');
 const { hasForbiddenFileNameCharacters, getActionNameError, toSafeFileName } = require('../utils/fileName');
-const { canEditAction, canReadAction, canCreateAction, isObjectId } = require('../utils/collectivityAccess');
+const { canEditAction, canReadAction, canCreateAction, isObjectId, memberCollectivityIds } = require('../utils/collectivityAccess');
 
 const ACTION_UPDATABLE_FIELDS = [
   'name', 'description', 'status', 'priority', 'blocked_reason', 'step_description', 'date_start', 'date_end',
@@ -147,6 +147,16 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
         // Un acteur économique ne voit que les fiches du catalogue qui lui sont ouvertes (champ absent = visible)
         if (req.user.role === 'economic_actor') query.visible_for_economic_actors = { $ne: false };
       }
+    }
+
+    // Hors admin plateforme et acteur économique (limité à ses propres actions), seules les actions des collectivités
+    // dont l'utilisateur est membre approuvé sont lues. Les fiches du catalogue (type global) restent visibles par tous.
+    if (req.user.role !== 'admin' && req.user.role !== 'economic_actor' && query.type !== 'global') {
+      const memberOf = memberCollectivityIds(req.user);
+      if (req.body.collectivity_id && !memberOf.includes(req.body.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+      // Liste de collectivités (fiche d'un utilisateur) : restreinte à celles dont l'utilisateur connecté est membre
+      if (req.body.collectivity_ids) query.collectivity_id = { $in: req.body.collectivity_ids.filter((id) => memberOf.includes(id)) };
+      else if (!req.body.collectivity_id) query.collectivity_id = { $in: memberOf };
     }
 
     const limit = req.body.limit || 50;

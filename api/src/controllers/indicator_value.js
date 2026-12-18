@@ -13,7 +13,7 @@ const { enqueueCellUpdate, enqueueAggregation, isSyncPending } = require('../ser
 const Collectivity = require('../models/collectivity');
 const EconomicActor = require('../models/economic_actor');
 const { isIndicatorValueFilled, computeActionCompletion } = require('../utils/completion');
-const { canEditAction, canReadAction, propagationScope, isObjectId } = require('../utils/collectivityAccess');
+const { canEditAction, canReadAction, propagationScope, isObjectId, isApprovedMember, memberCollectivityIds } = require('../utils/collectivityAccess');
 const { hasInvalidIds } = require('../utils/search');
 const { HIDDEN_IDS, isPercentUnit, buildYearMappings, shouldDisplayIndicator, resolveDynamicPossibilities, resolveDynamicNames, collectConditionExcelIds } = require('../utils/indicators');
 // Champs d'une valeur qui déterminent son rattachement et la propagation de sa saisie
@@ -179,8 +179,12 @@ router.post('/check-general-data-completion', passport.authenticate(['admin', 'u
   try {
     const { collectivity_id, economic_actor_id } = req.body;
     if (!collectivity_id || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
+    // Acteur économique : ses propres données uniquement. Autre utilisateur : membre approuvé de la collectivité.
+    if (req.user.role === 'economic_actor') {
+      if (economic_actor_id && economic_actor_id !== String(req.user.economic_actor_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    } else if (!isApprovedMember(req.user, collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
 
-    const ownerFilter = economic_actor_id ? { owner: 'economic_actor', economic_actor_id } : { owner: 'collectivity' };
+    const ownerFilter = req.user.role === 'economic_actor' ? { owner: 'economic_actor', economic_actor_id: String(req.user.economic_actor_id) } : economic_actor_id ? { owner: 'economic_actor', economic_actor_id } : { owner: 'collectivity' };
     const [configActions, regularActions] = await Promise.all([Action.find({ collectivity_id, type: 'config', ...ownerFilter }), Action.find({ collectivity_id, type: { $ne: 'config' }, ...ownerFilter })]);
 
     if (configActions.length === 0) return res.status(200).send({ ok: true, data: [] });
@@ -249,6 +253,8 @@ router.post('/condition_values', passport.authenticate(['admin', 'user'], { sess
     if (!collectivity_id || !isExcelIdList || !excel_indicator_ids.length || hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) {
       return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     }
+    // Hors acteur économique (limité plus bas à ses propres valeurs) : membre approuvé de la collectivité
+    if (req.user.role !== 'economic_actor' && !isApprovedMember(req.user, collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
 
     const query = { collectivity_id, indicator_excel_id: { $in: excel_indicator_ids }, owner: owner || 'collectivity' };
     if (economic_actor_id) query.economic_actor_id = economic_actor_id;
@@ -526,6 +532,23 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
       query.economic_actor_id = req.user.economic_actor_id;
       query.owner = 'economic_actor';
       query.display_acteureco = { $ne: false };
+    }
+
+    // Hors admin plateforme : l'action demandée doit être lisible par l'utilisateur, la collectivité demandée doit être
+    // la sienne (membre approuvé), et sans action ni collectivité la recherche est restreinte à ses collectivités.
+    // Un acteur économique reste limité à ses propres valeurs (ci-dessus).
+    if (req.user.role !== 'admin') {
+      let action = null;
+      if (req.body.action_id) {
+        action = await Action.findById(req.body.action_id);
+        if (!action) return res.status(404).send({ ok: false, code: ERROR_CODES.NOT_FOUND });
+        if (!canReadAction(req.user, action)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+      }
+      if (req.user.role !== 'economic_actor') {
+        if (req.body.collectivity_id && !isApprovedMember(req.user, req.body.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+        // Une fiche du catalogue (lisible par tous) n'ouvre pas les valeurs des autres collectivités
+        if (!req.body.collectivity_id && (!action || action.type === 'global')) query.collectivity_id = { $in: memberCollectivityIds(req.user) };
+      }
     }
 
     if (req.body.unfilled_only) {
