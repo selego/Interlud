@@ -10,6 +10,7 @@ const Action = require('../models/action');
 const ERROR_CODES = require('../utils/errorCodes');
 const { areResultsHidden, areActionResultsHidden, areHomeResultsHidden } = require('../utils/results');
 const { isApprovedMember, isActionInCollectivity } = require('../utils/collectivityAccess');
+const { hasInvalidIds } = require('../utils/search');
 
 router.post('/action_aggregation', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
@@ -203,6 +204,8 @@ router.post('/compare_actions', passport.authenticate(['admin', 'user'], { sessi
     if (!action_ids?.length) return res.json({ ok: false, data: { error: 'action_ids is required' } });
 
     if (!isApprovedMember(req.user, collectivity._id || collectivity.id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    // Les fiches comparées : tableau de chaînes d'ObjectId uniquement
+    if (hasInvalidIds(req.body, [], ['action_ids'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
 
     const actions = await Action.find({ _id: { $in: action_ids } });
     if (!actions.length) return res.json({ ok: false, data: { error: 'no actions found' } });
