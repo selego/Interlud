@@ -13,7 +13,9 @@ export default function RgpdModal() {
 
   if (!user) return null
 
-  const mustAccept = !user.rgpd_accepted_at || new Date(user.rgpd_accepted_at) < new Date(RGPD_LAST_UPDATE)
+  // Une version dont la date n'est pas encore atteinte n'est pas exigée : sinon l'acceptation, datée d'avant, ne suffirait pas et la modale reviendrait en boucle.
+  const lastUpdate = new Date(RGPD_LAST_UPDATE)
+  const mustAccept = !user.rgpd_accepted_at || (new Date(user.rgpd_accepted_at) < lastUpdate && lastUpdate <= new Date())
   if (!mustAccept) return null
 
   const handleAccept = async () => {

@@ -80,8 +80,11 @@ export default function Layout({ children }) {
                 <Link to="/contact" className="text-sm text-gray-700 hover:text-primary-green hover:underline underline-offset-4 transition-colors">
                   Contactez-nous
                 </Link>
-                <Link to="/cgu" className="text-sm text-gray-700 hover:text-primary-green hover:underline underline-offset-4 transition-colors">
+                <Link to="/mentions-legales" className="text-sm text-gray-700 hover:text-primary-green hover:underline underline-offset-4 transition-colors">
                   Mentions légales
+                </Link>
+                <Link to="/cgu" className="text-sm text-gray-700 hover:text-primary-green hover:underline underline-offset-4 transition-colors">
+                  Conditions générales d'utilisation
                 </Link>
                 <Link to="/politique-de-confidentialite" className="text-sm text-gray-700 hover:text-primary-green hover:underline underline-offset-4 transition-colors">
                   Politique de confidentialité
