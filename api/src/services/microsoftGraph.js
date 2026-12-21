@@ -504,6 +504,7 @@ module.exports = {
   graphFetch,
   getSiteId,
   sharePointSiteName,
+  masterExcelFileId,
   masterExcelVersion,
   aggregationTemplateFileId,
   createFolder,
