@@ -3,13 +3,16 @@ import React, { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import toast from "react-hot-toast"
 import { SkeletonRows } from "@/components/Skeleton"
-import { FiUser, FiShield, FiEye, FiEyeOff, FiHome, FiX, FiArrowLeft, FiSend } from "react-icons/fi"
+import { FiUser, FiShield, FiEye, FiEyeOff, FiHome, FiX, FiArrowLeft, FiSend, FiClock } from "react-icons/fi"
 
 import Modal from "@/components/modal"
 import Loader from "@/components/loader"
 import LoadError from "@/components/LoadError"
 import api from "@/services/api"
 import Select from "@/components/Select"
+import Pagination from "@/components/pagination"
+import { formatDateTimeFr } from "@/utils"
+import { formatValue, formatSource, MODEL_LABELS, OPERATION_LABELS, FIELD_LABELS } from "@/scenes/actions/view/history"
 
 export default function View() {
   const { id } = useParams()
@@ -59,6 +62,9 @@ export default function View() {
           </button>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight">{user.name || "Détails de l'utilisateur"}</h1>
         </div>
+        <p className="text-sm text-gray-600 mt-2">
+          Première connexion : <span className="font-medium text-gray-900">{user.first_login_at ? formatDateTimeFr(user.first_login_at) : "jamais connecté"}</span>
+        </p>
       </div>
 
       <div className="flex border-b border-gray-200 mb-6">
@@ -91,10 +97,21 @@ export default function View() {
           <FiShield size={16} />
           Droits d'action
         </button>
+
+        <button
+          className={`px-6 py-3 text-sm font-semibold transition-all flex items-center gap-2 ${
+            activeTab === "history" ? "text-primary-green border-b-2 border-primary-green" : "text-gray-500 hover:text-primary-green border-b-2 border-transparent"
+          }`}
+          onClick={() => setActiveTab("history")}
+        >
+          <FiClock size={16} />
+          Historique
+        </button>
       </div>
       {activeTab === "info" && <UserInfoTab user={user} setUser={setUser} />}
       {activeTab === "rights" && <UserActionRightsSection user={user} />}
       {activeTab === "collectivities" && <UserCollectivitiesTab user={user} setUser={setUser} />}
+      {activeTab === "history" && <UserHistoryTab user={user} />}
     </div>
   )
 }
@@ -976,11 +993,115 @@ function UserCollectivitiesTab({ user, setUser }) {
   )
 }
 
+// Historique d'un utilisateur : dates du compte et de connexion, puis ses modifications de données (les plus récentes d'abord)
 function UserHistoryTab({ user }) {
+  // null : pas encore chargé
+  const [history, setHistory] = useState(null)
+  const [page, setPage] = useState(1)
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  const fetchHistory = async () => {
+    setLoadFailed(false)
+    try {
+      const { ok, data, code } = await api.get(`/user/${user._id}/history?page=${page}`)
+      if (!ok) {
+        setLoadFailed(true)
+        return toast.error(code || "Une erreur est survenue")
+      }
+      setHistory(data)
+    } catch (error) {
+      setLoadFailed(true)
+      toast.error(error.code || "Une erreur est survenue lors du chargement de l'historique")
+    }
+  }
+
+  // Autre utilisateur affiché : retour à la première page
+  useEffect(() => {
+    setPage(1)
+  }, [user._id])
+
+  useEffect(() => {
+    fetchHistory()
+  }, [user._id, page])
+
+  if (!history && loadFailed) return <LoadError message="Le chargement de l'historique a échoué." onRetry={fetchHistory} />
+  if (!history) return <Loader />
+
   return (
-    <div className="card-shadow">
-      <h2 className="text-xl font-semibold text-gray-900">Historique actions</h2>
-      <p className="text-sm text-gray-600 mt-1">Historique des actions effectuées par l'utilisateur</p>
+    <div className="space-y-6">
+      <div className="card-shadow">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Compte et connexions</h2>
+        <dl className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+          {[
+            { label: "Création du compte", value: formatDateTimeFr(history.dates.created_at) },
+            { label: "Invitation envoyée", value: formatDateTimeFr(history.dates.invitation_sent_at) },
+            { label: "Invitation acceptée", value: formatDateTimeFr(history.dates.invitation_accepted_at) },
+            { label: "Première connexion", value: history.dates.first_login_at ? formatDateTimeFr(history.dates.first_login_at) : "Jamais connecté" },
+            { label: "Dernière connexion", value: history.dates.last_login_at ? formatDateTimeFr(history.dates.last_login_at) : "Jamais connecté" },
+            { label: "Statut", value: history.dates.status === "inactive" ? "Inactif" : "Actif" }
+          ].map((item) => (
+            <div key={item.label}>
+              <dt className="text-gray-600">{item.label}</dt>
+              <dd className="font-medium text-gray-900">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div className="card-shadow">
+        <h2 className="text-xl font-semibold text-gray-900">Modifications de données</h2>
+        <p className="text-sm text-gray-600 mt-1 mb-4">Toutes les modifications effectuées par l'utilisateur, les plus récentes d'abord</p>
+        {!history.logs.length && <p className="text-sm text-gray-500">Aucune modification enregistrée pour cet utilisateur.</p>}
+        <div className="space-y-3">
+          {history.logs.map((log) => (
+            <div key={log._id} className="border rounded-lg p-4 bg-gray-50 flex items-start justify-between gap-4">
+              <div className="flex-1 text-sm text-gray-600">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className="px-2 py-1 text-xs font-medium rounded bg-gray-100 text-gray-800">{MODEL_LABELS[log.model_name] || log.model_name || "-"}</span>
+                  <span className="font-semibold text-gray-900">{log.action_name || "Action inconnue"}</span>
+                  {log.collectivity_name && <span className="text-xs text-gray-500">({log.collectivity_name})</span>}
+                </div>
+                {log.name && log.name !== log.action_name && <div className="text-gray-700 mb-1">{log.name}</div>}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-gray-700">
+                    {OPERATION_LABELS[log.operation] || log.operation}
+                    {log.field ? ` – ${FIELD_LABELS[log.field] || log.field}` : ""} :
+                  </span>
+                  {log.operation === "update" && (
+                    <>
+                      <span className="text-red-600 line-through">{formatValue(log.previous_value?.[log.type_value], log)}</span>
+                      <span className="text-gray-400">→</span>
+                      <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value], log)}</span>
+                    </>
+                  )}
+                  {log.operation === "add" && <span className="text-green-600 font-medium">{formatValue(log.new_value?.[log.type_value], log)} (ajouté)</span>}
+                  {log.operation === "delete" && <span className="text-red-600 font-medium">{formatValue(log.previous_value?.[log.type_value], log)} (supprimé)</span>}
+                </div>
+                {log.source && (
+                  <div className="text-xs text-gray-500 mt-1">
+                    Source : <span className="font-medium text-gray-700">{formatSource(log.source)}</span>
+                  </div>
+                )}
+                {log.master_version && (
+                  <div className="text-xs text-gray-500 mt-1">
+                    Version du fichier : <span className="font-medium text-gray-700">{log.master_version}</span>
+                  </div>
+                )}
+              </div>
+              <div className="text-sm font-medium text-gray-900 whitespace-nowrap">{formatDateTimeFr(log.date)}</div>
+            </div>
+          ))}
+        </div>
+        {history.total > 0 && (
+        <Pagination
+          total={history.total}
+          per_page={history.per_page}
+          currentPage={history.page}
+          onNext={() => setPage(history.page + 1)}
+          onPrevious={() => setPage(history.page - 1)}
+        />
+        )}
+      </div>
     </div>
   )
 }

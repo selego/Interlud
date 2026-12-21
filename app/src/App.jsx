@@ -26,6 +26,7 @@ import Resources from "@/scenes/resources"
 import NotFound from "@/scenes/not-found"
 import Conditions from "@/scenes/confidentiality/conditions"
 import Politique from "@/scenes/confidentiality/politique"
+import Mentions from "@/scenes/confidentiality/mentions"
 import Faq from "@/scenes/faq"
 import Contact from "@/scenes/contact"
 import Layout from "@/components/Layout"
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="/politique" element={<Politique />} />
           <Route path="/cgu" element={<Conditions />} />
           <Route path="/politique-de-confidentialite" element={<Politique />} />
+          <Route path="/mentions-legales" element={<Mentions />} />
           <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
         </Route>

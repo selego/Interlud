@@ -50,11 +50,11 @@ async function syncCollectivities({ write, removeObsolete }) {
   if (parsed.error) throw new Error(parsed.error);
   console.log(`Master ${masterExcelFileId}, onglet « ${worksheetName} » : en-tête ligne ${parsed.headerLine}, ${parsed.rows.length} ligne(s)`);
 
-  await mongoose.connect(config.MONGODB_ENDPOINT);
+  await mongoose.connect(config.MONGODB_ENDPOINT, { autoIndex: false, autoCreate: false });
   const dbCollectivities = await Collectivity.find({});
   console.log(`${dbCollectivities.length} collectivité(s) en base`);
 
-  const { missing, groupings, renamed, duplicates, obsolete } = compareCollectivities(parsed.rows, dbCollectivities);
+  const { missing, groupings, renamed, duplicates, homonyms, obsolete } = compareCollectivities(parsed.rows, dbCollectivities);
 
   console.log(`\n(a) Collectivités du master absentes de la base : ${missing.length}`);
   missing.forEach((row) => console.log(`  ligne ${row.line} : ${row.name} (SIREN ${row.siren || '-'}, dpt ${row.department})`));
@@ -68,11 +68,21 @@ async function syncCollectivities({ write, removeObsolete }) {
   console.log(`\nNom en double dans le master (créé une seule fois) : ${duplicates.length}`);
   duplicates.forEach((row) => console.log(`  ligne ${row.line} : ${row.name}`));
 
+  console.log(`\nHomonymes à vérifier avant toute écriture : ${homonyms.length}`);
+  homonyms.forEach((row) => console.log(`  ligne ${row.line} : ${row.name} (SIREN ${row.siren || '-'}, département ${row.department || '-'})`));
+
   console.log(`\n(b) Collectivités en base absentes du master : ${obsolete.length}`);
   const usage = {};
   for (const collectivity of obsolete) {
     usage[String(collectivity._id)] = await countUsage(collectivity);
     console.log(`  ${collectivity.name} (SIREN ${collectivity.siren || '-'}, id ${collectivity._id}) : ${describeCounts(usage[String(collectivity._id)])}`);
+  }
+
+  if (homonyms.length) {
+    const message = 'Écriture bloquée : distinguer les homonymes en base par leur SIREN et un nom unique.';
+    if (write) throw new Error(message);
+    console.log(message);
+    return;
   }
 
   if (!write) {

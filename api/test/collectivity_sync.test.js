@@ -110,3 +110,40 @@ describe('revue : cellules vides et noms en double', () => {
     assert.deepEqual(refused.map((c) => c._id), ['b', 'c', 'd']);
   });
 });
+
+describe('homonymes', () => {
+  const name = 'CC des Quatre Rivières';
+  const existing = db('a', name, 111);
+  const other = row(1158, name, 247400666);
+
+  test('un SIREN différent ne valide pas le nom et déclenche une vérification manuelle', () => {
+    const result = compareCollectivities([other], [existing]);
+    assert.deepEqual(result.homonyms, [other]);
+    assert.deepEqual(result.missing, []);
+    assert.deepEqual(result.obsolete, [existing]);
+  });
+
+  test('les deux homonymes déjà en base sont reconnus par SIREN, y compris après renommage', () => {
+    const renamed = db('b', name + ' (Haute-Savoie)', other.siren);
+    const result = compareCollectivities([row(3, name, 111), other], [existing, renamed]);
+    assert.deepEqual(result.renamed, [{ row: other, collectivity: renamed }]);
+    assert.deepEqual(result.homonyms, []);
+    assert.deepEqual(result.obsolete, []);
+    assert.deepEqual(result.missing, []);
+    assert.deepEqual(compareCollectivities([other], [existing, renamed]).obsolete, [existing]);
+  });
+
+  test('deux homonymes absents ne sont ni dédoublonnés ni créés arbitrairement', () => {
+    const rows = [row(3, 'CC  DES QUATRE RIVIÈRES', 111), other];
+    const result = compareCollectivities(rows, []);
+    assert.deepEqual(result.homonyms, rows);
+    assert.deepEqual(result.missing, []);
+    assert.deepEqual(result.duplicates, []);
+    assert.deepEqual(compareCollectivities(rows, [db('a', name, null)]).homonyms, rows);
+  });
+
+  test('le nom reste utilisable quand un seul SIREN est connu', () => {
+    assert.deepEqual(compareCollectivities([other], [db('a', name, null)]).missing, []);
+    assert.deepEqual(compareCollectivities([row(2, name, null)], [existing]).obsolete, []);
+  });
+});

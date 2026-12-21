@@ -70,7 +70,7 @@ const findUsers = (query) => {
   if (query.role && !query.collectivities) return users.filter((u) => u.role === query.role);
   if (query.collectivities) {
     const { id, role, status } = query.collectivities.$elemMatch;
-    return users.filter((u) => u.role !== query.role?.$ne && u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
+    return users.filter((u) => u.role !== query.role?.$ne && (!query.status?.$ne || u.status !== query.status.$ne) && u.collectivities.some((c) => c.id === id && c.role === role && (!status || c.status === status)));
   }
   return users.filter((u) => u.economic_actor_id === query.economic_actor_id && (!query.role || u.role === query.role));
 };
@@ -156,7 +156,7 @@ test("approbation d'une demande en attente : l'utilisateur reçoit « votre acc�
   assert.equal(emails.length, 1);
   const [mail] = emails;
   assert.deepEqual(mail.to, [{ email: 'lea@exemple.fr' }]);
-  assert.deepEqual(mail.sender, { name: 'InTerLUD+', email: 'interlud@selego.co' });
+  assert.deepEqual(mail.sender, { name: 'Evalud', email: 'interlud@selego.co' });
   assert.equal(mail.subject, 'Votre accès à Territoire <A> est ouvert sur Evalud');
   assert.match(mail.html, /Votre accès est ouvert/);
   assert.ok(mail.html.includes(`href="${config.APP_URL}"`));
@@ -164,6 +164,10 @@ test("approbation d'une demande en attente : l'utilisateur reçoit « votre acc�
   assert.ok(mail.html.includes('Bonjour Léa &lt;b&gt;Martin&lt;/b&gt;,'));
   assert.ok(mail.html.includes('<strong>Territoire &lt;A&gt;</strong>'));
   assert.ok(!mail.html.includes('<b>Martin</b>'));
+  // Gabarit commun : version texte et étiquette Brevo
+  assert.deepEqual(mail.tags, ['acces-ouvert']);
+  assert.match(mail.textContent, /Bonjour Léa <b>Martin<\/b>,/);
+  assert.ok(mail.textContent.includes(`Se connecter à Evalud :\n${config.APP_URL}`));
 });
 
 test("approbation par un admin plateforme : même mail", async () => {
@@ -243,6 +247,17 @@ test("utilisateur approuvé quand la collectivité a déjà un administrateur : 
 test("un super admin membre ou un administrateur non approuvé ne comptent pas : le premier approuvé devient administrateur", async () => {
   userById('u-admin-2').collectivities = [{ id: COL_B, role: 'admin', status: 'approved' }];
   userById('u-admin-col').collectivities.push({ id: COL_B, role: 'admin', status: 'pending' });
+  userById('u-demandeur').collectivities = pendingB();
+
+  const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);
+
+  assert.equal(res.body.data.collectivities[0].role, 'admin');
+});
+
+test("un administrateur désactivé (ex. compte anonymisé) ne compte pas : le premier approuvé devient administrateur", async () => {
+  const inactiveAdmin = userById('u-admin-col');
+  inactiveAdmin.status = 'inactive';
+  inactiveAdmin.collectivities.push({ id: COL_B, role: 'admin', status: 'approved' });
   userById('u-demandeur').collectivities = pendingB();
 
   const res = await putCollectivities('u-demandeur', 'u-admin-1', [{ ...pendingB()[0], status: 'approved' }]);
@@ -343,7 +358,7 @@ test('nouvelle demande : alerte aux admins plateforme, en plus du mail aux admin
 
   const alert = emails.find((e) => e.to[0].email === 'admin1@exemple.fr');
   assert.equal(alert.subject, "Nouvelle demande d'accès à Territoire <A> (Evalud)");
-  assert.deepEqual(alert.sender, { name: 'InTerLUD+', email: 'interlud@selego.co' });
+  assert.deepEqual(alert.sender, { name: 'Evalud', email: 'interlud@selego.co' });
   assert.ok(alert.html.includes('<strong>Léa &lt;b&gt;Martin&lt;/b&gt;</strong> a demandé à rejoindre la collectivité <strong>Territoire &lt;A&gt;</strong>'));
   assert.ok(alert.html.includes(`${config.APP_URL}/collectivity?collectivityId=${COL_A}`));
 });

@@ -4,7 +4,7 @@ const passport = require('passport');
 const Action = require('../models/action');
 const IndicatorValue = require('../models/indicator_value');
 const ERROR_CODES = require('../utils/errorCodes');
-const { searchRegex, isInvalidSearch } = require('../utils/search');
+const { searchRegex, isInvalidSearch, hasInvalidIds } = require('../utils/search');
 const { capture } = require('../services/sentry');
 const Log = require('../models/log');
 const Indicator = require('../models/indicator');
@@ -18,7 +18,7 @@ const { writeDraftFlag, warmSessionsForAction } = require('../services/excelSync
 const { refreshDefaultsAfterSync } = require('../services/excelDefaults');
 const { pickFields } = require('../utils');
 const { hasForbiddenFileNameCharacters, getActionNameError, toSafeFileName } = require('../utils/fileName');
-const { canEditAction, canReadAction, canCreateAction, isObjectId } = require('../utils/collectivityAccess');
+const { canEditAction, canReadAction, canCreateAction, isObjectId, memberCollectivityIds } = require('../utils/collectivityAccess');
 
 const ACTION_UPDATABLE_FIELDS = [
   'name', 'description', 'status', 'priority', 'blocked_reason', 'step_description', 'date_start', 'date_end',
@@ -69,7 +69,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
     const logs = [];
     for (const field of Object.keys(updates)) {
-      if (['updatedAt', '__v', 'createdAt', '_id', 'last_modif_by_name', 'last_modif_date', 'last_modif_by_id'].includes(field)) continue;
+      if (['updatedAt', '__v', 'createdAt', '_id', 'last_modif_by_name', 'last_modif_by_email', 'last_modif_date', 'last_modif_by_id'].includes(field)) continue;
       let newValue = updates[field];
       const originalValue = action[field];
 
@@ -116,6 +116,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
+    if (hasInvalidIds(req.body, ['collectivity_id', 'action_parent_id'], ['collectivity_ids'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     let query = { owner: 'collectivity', type: { $ne: 'config' } };
 
     if (req.body.collectivity_id) query.collectivity_id = req.body.collectivity_id;
@@ -146,6 +147,16 @@ router.post('/search', passport.authenticate(['admin', 'user'], { session: false
         // Un acteur économique ne voit que les fiches du catalogue qui lui sont ouvertes (champ absent = visible)
         if (req.user.role === 'economic_actor') query.visible_for_economic_actors = { $ne: false };
       }
+    }
+
+    // Hors admin plateforme et acteur économique (limité à ses propres actions), seules les actions des collectivités
+    // dont l'utilisateur est membre approuvé sont lues. Les fiches du catalogue (type global) restent visibles par tous.
+    if (req.user.role !== 'admin' && req.user.role !== 'economic_actor' && query.type !== 'global') {
+      const memberOf = memberCollectivityIds(req.user);
+      if (req.body.collectivity_id && !memberOf.includes(req.body.collectivity_id)) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+      // Liste de collectivités (fiche d'un utilisateur) : restreinte à celles dont l'utilisateur connecté est membre
+      if (req.body.collectivity_ids) query.collectivity_id = { $in: req.body.collectivity_ids.filter((id) => memberOf.includes(id)) };
+      else if (!req.body.collectivity_id) query.collectivity_id = { $in: memberOf };
     }
 
     const limit = req.body.limit || 50;

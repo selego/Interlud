@@ -1,95 +1,289 @@
 import React from "react"
-import { RGPD_LAST_UPDATE } from "@/utils/constants"
+import LegalDocument from "@/components/LegalDocument"
+
+// Texte fourni par ROZO (CGU de la plateforme EVALUD, version de décembre 2026).
+const BLOCKS = [
+  "## Préambule",
+  "Dans le cadre du dispositif des Certificats d’Économies d’Énergie (CEE), le ministère de la Transition écologique, de l’Énergie, du Climat et de la Prévention des risques a retenu, le 12 janvier 2023, le programme Innovations Territoriales et Logistique Urbaine Durable (ci-après le « Programme » ou « Programme InTerLUD+ ») afin d’accompagner les acteurs publics, privés et associatifs dans la mise en œuvre d’une logistique urbaine durable et met à leur disposition des ressources, outils et actions de formation.",
+  "Le Programme InTerLUD+ est porté par la société ROZO, en qualité de Porteur pilote et coordinateur du Programme ainsi que le Centre d’études et d’expertise sur les risques, l’environnement, la mobilité et l’aménagement (« Cerema ») et la société Logistic Low Carbon (« LLC »), Porteurs associés, en partenariat avec la société Urban Radar, en tant que Partenaire Technique, et l’Agence de la transition écologique (« ADEME »).",
+  "Dans le cadre du Programme InTerLUD+, a été développé la plateforme EVALUD qui permet de faciliter le suivi des actions mises en œuvre dans le cadre des chartes de logistique urbaine durable et permet d’en évaluer les effets énergétiques et environnementaux.",
+  "Plus précisément cette plateforme permet notamment i) de collecter les données nécessaires au suivi et l’évaluation quantitative des actions mises en œuvre sur les territoires ; ii) de suivre l’avancement d’actions de logistique urbaine durable ; iii) d’estimer et de visualiser les gains environnementaux associés à ces actions, notamment en matière de consommation énergétique, d’émissions de gaz à effet de serre et de polluants atmosphériques ; et iv) de réaliser des simulations destinées à éclairer la prise de décision des différents acteurs.",
+  "EVALUD est destinée notamment aux collectivités territoriales, aux Etablissements public de coopération intercommunale (EPCI), aux acteurs publics et économiques concernés par la logistique urbaine et aux administrateurs du Programme InterLUD+.",
+  "ROZO est l’éditeur de la plateforme Internet EVALUD accessible à l’adresse https://app.evalud.green.",
+  "Les présentes Conditions Générales d’Utilisation (ci-après les « CGU ») définissent les conditions d’accès et d’utilisation de la plateforme EVALUD (ci-après la « Plateforme ») par ses utilisateurs professionnels et s’imposent à tout utilisateur de la Plateforme.",
+
+  "## 1. Définitions",
+  "Les termes suivants commençant par une majuscule, au singulier ou au pluriel, ont le sens suivant dans le cadre des CGU :",
+  "**« Administrateur »** désigne un Utilisateur, membre du personnel d’une Organisation, disposant d’Autorisations spécifiques d’administration de la Plateforme, notamment un rôle d’administration des Comptes de plusieurs Utilisateurs pour une même Organisation. Dans le périmètre de cette Organisation, il est notamment habilité à gérer les Comptes et Autorisations des Utilisateurs qui lui sont rattachés, à attribuer, modifier ou révoquer leurs droits d’accès et, lorsque la Plateforme le permet, à accorder des accès à certains acteurs externes. Il dispose également des Autorisations attachées au rôle d’Utilisateur.",
+  "**« Autorisation »** désigne tout droit d’accès, de consultation, de création, de modification, d’administration ou d’export attribué à un Utilisateur en fonction de son rôle, de son Organisation et du périmètre auquel il est rattaché.",
+  "**« Compte »** désigne le compte ou profil attribué à un Utilisateur, associé à un identifiant de connexion à un mot de passe de connexion, lui permettant d’accéder à la Plateforme et de bénéficier de ses fonctionnalités, selon son rôle et ses Autorisations.",
+  "**« Compte InTerLUD+ »** désigne le compte d’un Utilisateur associé à un identifiant de connexion et à un mot de passe de connexion lui permettant d’accéder à la Plateforme et aux portails numériques développés par le Programme InTerLUD+. Le Compte InTerLUD+ se base sur un SSO (un dispositif technique d’authentification unique).",
+  "**« Données métier »** désigne l’ensemble des informations et données fichiers, paramètres et documents renseignés ou importés, par l’Utilisateur dans la Plateforme aux fins du suivi et de l’évaluation des actions de logistique urbaine durable et notamment celles relatives aux Organisations, aux actions du Programme InTerLUD+, aux territoires, aux flottes de véhicules, ainsi que les données et paramètres nécessaires à la réalisation des calculs et simulations.",
+  "**« Organisation »** désigne toute personne morale de droit public ou de droit privé.",
+  "**« Partie(s) »** désigne ROZO et/ou l’Utilisateur.",
+  "**« Plateforme »** désigne la plateforme EVALUD accessible à l’adresse app.evalud.green qui permet de faciliter le suivi des actions mises en œuvre dans le cadre des chartes de logistique urbaine durable et permet d’en évaluer les effets énergétiques et environnementaux. La Plateforme permet notamment i) de collecter les données nécessaires au suivi et l’évaluation quantitative des actions mises en œuvre sur les territoires ; ii) de suivre l’avancement d’actions de logistique urbaine durable ; iii) d’estimer et de visualiser les gains environnementaux associés à ces actions, notamment en matière de consommation énergétique, d’émissions de gaz à effet de serre et de polluants atmosphériques ; et iv) de réaliser des simulations destinées à éclairer la prise de décision des différents acteurs.",
+  "**« Porteur du Programme »** désigne, pour les besoins des présentes CGU, indifféremment ROZO, LLC, le Cerema, ainsi que tout autre porteur associé ou partenaire du Programme, notamment technique, participant à sa mise en œuvre, à son pilotage ou à son développement, tel qu’Urban Radar ou l’ADEME.",
+  "**« Programme » ou « Programme InTerLUD+ »** désigne le programme Innovations Territoriales et Logistique Urbaine Durable, mis en œuvre dans le cadre du dispositif des Certificats d’Économies d’Énergie (CEE), visant à accompagner les acteurs publics, privés et associatifs dans le développement d’une logistique urbaine durable.",
+  "**« Résultats »** désigne l’ensemble des informations, données et documents générés par le traitement automatique opéré par la Plateforme, à partir des Données métier téléchargées, renseignées ou communiquées par l’Utilisateur, et éventuellement des paramètres renseignés et des méthodes de calcul applicables, quel que soit leur support et leur format, et notamment les estimations, simulations, indicateurs, analyses, calculs, graphiques, cartographies, fichiers, tableaux, fiches de synthèse, rapports restitutions ou documents, etc.",
+  "**« Super-Administrateur »** désigne un Utilisateur, membre du personnel d’un Porteur du Programme InTerLUD+, disposant de droits d’administration étendus de la Plateforme. Il peut notamment gérer les Comptes et les Autorisations des Utilisateurs, les référentiels et les données relatives aux Organisations, paramétrer et mettre à jour les modèles de calcul et de valider certaines informations renseignées sur la Plateforme. Il dispose également des droits de lecture et d’écriture sur les Données métier et des Autorisations accordées au rôle d’Utilisateur.",
+  "**« Utilisateur »** désigne toute personne physique majeure, agissant à titre professionnel, accédant à la Plateforme après authentification pour son propre compte ou pour le compte d’une Organisation selon les Autorisations qui lui sont attribuées. Selon son rôle et ses Autorisations, l’Utilisateur peut également disposer de droits d’administration spécifiques de la Plateforme en qualité d’Administrateur ou de Super-Administrateur.",
+
+  "## 2. Objet des conditions générales d’utilisation",
+  "Les présentes CGU ont pour objet de déterminer les termes et conditions d’accès et d’utilisation de la Plateforme EVALUD ainsi que les relations entre ROZO et les Utilisateurs.",
+  "Elles sont complétées par les mentions légales et la Politique de confidentialité.",
+
+  "## 3. Acceptation des conditions générales d’utilisation et de leur modification",
+  "L’utilisation de la Plateforme est subordonnée à l’acceptation préalable des présentes CGU. Ainsi, l’Utilisateur s’engage à lire attentivement les présentes CGU lors de l’accès à la Plateforme lors de l’activation ou de la première utilisation de son Compte et est invité à les télécharger, les imprimer et à en conserver une copie.",
+  "L’Utilisateur qui n’accepte pas tout ou partie de leurs stipulations ne peut pas utiliser la Plateforme.",
+  "L’Utilisateur accepte les CGU au moyen d’une case dédiée à cocher, soit :",
+  "- Lors de son inscription, lorsqu’il crée directement son Compte ;",
+  "- Lors de l’activation ou de la première utilisation de son Compte, lorsque celui-ci a été créé par un Administrateur ;",
+  "- Lors de la création, activation et de la première utilisation de son Compte InTerLUD+, qui permet également à l’Utilisateur de s’authentifier et accéder à la Plateforme.",
+  "L’acceptation des CGU vaut engagement de l’Utilisateur à les respecter pendant toute la durée de son accès à la Plateforme et de l’utilisation de la Plateforme, tant pour lui-même que pour le compte de l’Organisation pour laquelle il utilise la Plateforme.",
+  "L’Utilisateur reconnaît que les présentes CGU ont été portées à sa connaissance et qu’elles lui sont pleinement opposables dès son premier accès à la Plateforme du fait de leur acceptation dans les conditions précitées.",
+  "ROZO conserve, dans les conditions appropriées, les éléments permettant d’établir et d’assurer la traçabilité de l’acceptation des présentes CGU par l’Utilisateur.",
+  "L’Utilisateur reconnaît être parfaitement informé du fait que son accord concernant le contenu des présentes CGU ne nécessite pas la signature de ce document, et résulte de sa seule acceptation en ligne.",
+  "Les CGU expriment l'intégralité de l'accord entre chaque Utilisateur et l’Organisation, d’une part, et ROZO, d’autre part, applicable à l’utilisation de la Plateforme.",
+  "L’Utilisateur déclare et garantit être autorisé à utiliser la Plateforme dans le cadre de ses fonctions pour le compte de l’Organisation à laquelle son Compte est rattaché et à accepter les présentes CGU au nom de l’Organisation pour laquelle il agit.",
+  "Les modalités de modification des CGU sont précisées à l’article 16.",
+
+  "## 4. Conditions d’accès à la Plateforme",
+  "L’accès à la Plateforme est gratuit. Tous les coûts liés aux équipements, logiciels, moyens de communication et à la connexion à Internet nécessaires à son utilisation, sont et restent à la charge de l’Utilisateur ou, le cas échéant, de son Organisation. Il lui appartient de sécuriser son environnement informatique pour le prémunir de tout virus, malware, et piratage informatique visant ses équipements.",
+  "L’utilisation des fonctionnalités d’EVALUD nécessite une authentification de l’Utilisateur. Aucune fonctionnalité de la Plateforme n’est accessible sans authentification.",
+  "Le Compte peut être créé :",
+  "- Soit directement par l’Utilisateur au moyen du parcours accessible sur la Plateforme, sous réserve de validation par un Administrateur ou Super-Administrateur ;",
+  "- Soit par un Administrateur ou Super-Administrateur pour le compte de l’Utilisateur, auquel cas l’Utilisateur reçoit un lien lui permettant d’activer son accès.",
+  "La création d’un Compte requiert d’être membre d’une Organisation ainsi que l’adresse courriel professionnelle de l’Utilisateur, qui constitue l’identifiant de connexion de l’Utilisateur ainsi que le rôle attribué à cet Utilisateur.",
+  "La création d’un Compte pour la Plateforme ne confère pas un droit d’accès à l’ensemble des outils du Programme InTerLUD+.",
+  "L’accès à la Plateforme par un Utilisateur peut également s’effectuer via le SSO InTerLUD+, permettant à l’Utilisateur de s’authentifier au moyen des identifiant et mot de passe du Compte InterLUD+ de l’Utilisateur à condition qu’il dispose de comptes actifs sur la plateforme JOPTIMIZ (https://joptimiz.green/).",
+  "L’Utilisateur qui ne dispose pas encore d’un Compte InTerLUD+ peut en créer un depuis le portail d’authentification du SSO InTerLUD+, en renseignant notamment son nom, prénom et son adresse de courriel professionnel et en suivant les étapes de création et d’activation de son Compte.",
+  "L’accès à la Plateforme ainsi qu’à ses différentes fonctionnalités dépend du rôle, des Autorisations et du périmètre attribués à l’Utilisateur.",
+  "L’Utilisateur s’engage à fournir des informations exactes, complètes et actualisées. ROZO peut demander toute information raisonnablement nécessaire pour vérifier l’identité professionnelle, l’Organisation de rattachement, la fonction ou le rôle de l’Utilisateur ainsi que son périmètre d’accès. L’accès peut être refusé ou différé si les informations sont insuffisantes, inexactes ou incohérentes.",
+  "Les modalités relatives aux traitements de données à caractère personnel liés au Compte et à l’authentification via le Compte InTerLUD+ sont précisées dans la Politique de confidentialité.",
+  "Un même Utilisateur peut, lorsque l’organisation de la Plateforme le permet, être rattaché à plusieurs Organisations et disposer de droits différents selon le périmètre concerné.",
+  "L’Utilisateur s’engage à informer ROZO ou l’Administrateur compétent de tout changement de fonction, cessation de fonctions ou modification de son rattachement susceptible d’affecter ses Autorisations, afin que celles-ci puissent être adaptées ou supprimées.",
+  "Le Compte et le Compte InTerLUD+ sont personnels et individuels. L’Utilisateur définit un mot de passe personnel et s’engage à préserver la confidentialité de ses éléments d’authentification et à ne pas les communiquer à un tiers. Il est seul responsable de leur utilisation, de leur communication ou de leur divulgation à des tiers.",
+  "L’Utilisateur est invité à signaler sans délai toute perte, utilisation non autorisée ou suspicion de compromission de ses informations de connexion.",
+  "L’Utilisateur informe sans délai ROZO ou l’Administrateur compétent dès qu’il a connaissance ou suspecte une utilisation non autorisée de son Compte ou une compromission de ses éléments d’authentification.",
+  "Toute opération effectuée à partir du compte de l’Utilisateur est présumée avoir été réalisée par celui-ci, sauf signalement préalable d’une utilisation frauduleuse ou d’une compromission de ses informations de connexion (identifiant et mot de passe).",
+
+  "## 5. Nature du service proposé par la Plateforme EVALUD – Fonctionnement",
+  "La Plateforme numérique EVALUD est un outil destiné notamment aux collectivités territoriales, aux Etablissements public de coopération intercommunale (EPCI), aux acteurs publics et économiques concernés par la logistique urbaine et aux administrateurs du Programme InterLUD+ afin de faciliter le suivi et l’évaluation des actions menées dans le cadre des chartes et démarches de logistique urbaine durable, ainsi que des actions et projets propres aux Organisations, notamment les projets de renouvellement ou de conversion de flottes de véhicules.",
+  "La Plateforme permet, sur la base des Données métiers renseignés par l’Utilisateur, de réaliser des simulations, de générer des Résultats et d’évaluer les gains énergétiques et environnementaux associés à ces actions et projets, afin d’éclairer la prise de décision des Organisations.",
+  "Lorsque certaines données sont manquantes pour générer des Résultats, la Plateforme peut utiliser des valeurs par défaut issues du programme InTerLUD+ ou de la littérature publique existante. La Plateforme permet à l’Utilisateur d’identifier, dans la mesure du possible, les valeurs estimées ou proposées par défaut.",
+  "La Plateforme permet notamment, selon les fonctionnalités mises à disposition de l’Utilisateur, de :",
+  "- **Faciliter la collecte des données** utiles au suivi et à l’évaluation quantitatives des actions des chartes de Logistique urbaine durable des territoires ;",
+  "- **Proposer des valeurs par défaut** quand la donnée n’est pas accessible sur le territoire permettant ainsi des calculs de gains en absence de données locales ;",
+  "- **Présenter des tableaux de bord et indicateurs** permettant de suivre l’état d’avancement des actions sur les territoires ;",
+  "- **Évaluer les gains environnementaux** en gaz à effet de serre, en polluants atmosphériques et en économie d'énergie des actions des acteurs publics et des acteurs privés, et des chartes des territoires ;",
+  "- **Connaitre de manière prévisionnel les résultats des économies d’énergie et gains environnementaux**, transformant l’outil de suivi et de bilan en outil d’aide à la décision pour prioriser les actions ;",
+  "- **Permettre l’export de certaines Données métier** ou de **certains Résultats** ;",
+  "- **Adresser des notifications** relatives aux actions, aux données ou aux évènements nécessitant l’intervention de l’Utilisateur ;",
+  "- **Conserver un historique** de certaines modifications apportées aux Données métier.",
+  "Il appartient à l’Utilisateur de vérifier les Résultats en tenant compte de leur contexte, des hypothèses utilisées et des limites méthodologiques qui lui sont présentées sur la Plateforme, et solliciter, si besoin, un professionnel compétent.",
+  "ROZO peut corriger ou actualiser les méthodes et paramètres utilisés aux fins des estimations et calculs. Dans ce cas, une nouvelle simulation doit être exécutée laquelle est susceptible de produire un résultat différent.",
+  "ROZO ne garantit pas que les Résultats produits par la Plateforme pourront, à eux seuls, répondre à une obligation réglementaire, contractuelle, comptable ou de reporting spécifique de l’Utilisateur.",
+  "Les Données métier renseignés dans la Plateforme peuvent être utilisées, dans la mesure nécessaire, afin d’assurer le fonctionnement de la Plateforme, de réaliser les calculs et simulations demandés, de suivre les actions des territoires et de contribuer à l’évaluation qualitative et quantitative du Programme InTerLUD+.",
+  "Elles peuvent également être utilisées, y compris au-delà de la durée du Programme InTerLUD+, à des fins d’enrichissement des connaissances et des données relatives à la logistique urbaine durable, notamment pour constituer, déterminer et servir de référentiels, améliorer les méthodes et modèles de calcul et réaliser des études et analyses dans ce domaine. Dans ce cadre, les données destinées à être réutilisées ou diffusées sont, lorsque cela est nécessaire, agrégées ou anonymisées de manière à préserver la confidentialité des informations propres à chaque Organisation et à empêcher l’identification des personnes physiques concernées.",
+  "Dans ce cadre, les Données métier strictement nécessaires à l’évaluation quantitative peuvent être communiquées ou rendues accessibles au prestataire, chargé de contribuer à l’évaluation du Programme selon les modalités définies avec ROZO.",
+  "Les Données métier peuvent également, lorsque cela est nécessaire aux finalités du Programme InTerLUD+, être transmises, mises à disposition ou réutilisées dans le cadre d’interconnexions avec d’autres outils du Programme, notamment afin de faciliter la circulation des informations entre ces outils, d’éviter leur ressaisie et d’assurer la continuité du suivi des actions du Programme.",
+  "Lorsque les Données métier sont saisies par des Utilisateurs agissant pour le compte d’Organisation, ces données ne sont communiquées aux collectivités que sous une forme agrégée, notamment sous forme de moyennes ou de statistiques, ne permettant pas d’identifier les données propres à chaque Organisation, afin de garantir la confidentialité de telles Données métier.",
+  "Lorsque ces Données métier comportent des données à caractère personnel, celles-ci ne sont communiquées que dans la mesure où leur traitement est nécessaire à la finalité poursuivie et dans les conditions précisées dans la Politique de confidentialité.",
+  "Dans la mesure du possible, les restitutions, études, analyses ou publications réalisées à partir des Données métier issues de la Plateforme sont établies sous une forme agrégée ou anonymisée.",
+
+  "## 6. Obligations de l’Utilisateur",
+  "L’Utilisateur s’engage à :",
+  "- Accéder à la Plateforme et l’utiliser conformément à sa finalité professionnelle, aux présentes CGU et à la législation et réglementation en vigueur ;",
+  "- Respecter les droits d’accès, niveaux de visibilité et Autorisations qui lui sont attribués et ne pas tenter d’accéder à des Données métier ou fonctionnalités auxquelles il n’est pas autorisé à accéder ;",
+  "- Renseigner que des informations exactes, pertinentes et licitement obtenues ;",
+  "- Ne pas introduire de données sensibles, de données relatives à des infractions ou de messages à caractère diffamatoire, insultant, déplacé, injurieux, haineux, racistes ou xénophobes, homophobe, ou portant atteinte à l’honneur ou à la réputation d’autrui, ou de données, notamment personnelles, non nécessaires au fonctionnement de la Plateforme ;",
+  "- Ne pas porter atteinte aux droits de ROZO ou de tiers notamment à leurs droits de propriété intellectuelle, à leur image, ou à la confidentialité de leurs informations ;",
+  "- Respecter la confidentialité des Données métier et informations auxquelles il accède et ne pas les communiquer à des tiers lorsque cette communication n’est pas autorisée ;",
+  "- Disposer de tous les moyens nécessaires pour protéger le poste de travail informatique à partir duquel il accède à la Plateforme contre toute attaque de virus informatique, malware et piratage ;",
+  "- Ne pas introduire ou transmettre de virus, logiciels malveillants ou tout autre programme susceptible de porter atteinte à la Plateforme, à ses données ou aux systèmes informatiques de tiers ;",
+  "- Ne pas commettre d’action susceptible d’entraver ou de perturber le fonctionnement normal de la Plateforme ;",
+  "- Ne pas procéder à des extractions automatisées, opérations de scraping, tentatives d’intrusion ou toutes autres actions susceptibles de compromettre la sécurité ou le bon fonctionnement de la Plateforme ;",
+  "- Vérifier la pertinence des Résultats avant de les utiliser, de les communiquer ou de prendre une décision sur leur fondement.",
+  "ROZO se réserve le droit de suspendre, limiter ou supprimer le Compte ou le Compte InTerLUD+ de l’Utilisateur fautif.",
+  "L’Utilisateur demeure responsable de l’exactitude, de la pertinence et de la licéité des Données métier qu’il saisit, importe ou communique de sa propre initiative.",
+  "Il garantit être autorisé à les utiliser et, lorsqu’elles comprennent exceptionnellement des données personnelles, il lui appartient de s’assurer qu’il est autorisé à les traiter et à les communiquer dans ce cadre.",
+  "Lorsqu’il ajoute dans un champ libre, un commentaire, un document ou un fichier des données qui ne sont pas expressément requises par la Plateforme, il lui appartient de s’assurer qu’il est autorisé à les utiliser et à les communiquer.",
+  "L’Utilisateur s’engage en particulier à ne pas déposer de documents contenant des informations confidentielles ou des données à caractère personnel qui ne seraient pas nécessaires à la finalité poursuivie.",
+  "ROZO peut supprimer, isoler ou rendre inaccessible tout contenu manifestement illicite, dangereux, non pertinent ou incompatible avec l’objet de la Plateforme. Lorsque la situation le permet, l’Utilisateur en est informé.",
+
+  "## 7. Notifications",
+  "Dans le cadre de l’utilisation de la Plateforme, l’Utilisateur peut recevoir des notifications nécessaires au fonctionnement de la Plateforme notamment concernant :",
+  "- La création, l’activation, la modification ou la sécurité de son Compte ;",
+  "- Les demandes ou modifications relatives à ses Autorisations ;",
+  "- Les actions ou données relevant de son périmètre ;",
+  "- Les rappels nécessaires à la mise à jour ou au suivi des Données métier ;",
+  "- Tout événement nécessitant son intervention dans le cadre de l’utilisation de la Plateforme.",
+  "Ces notifications peuvent être adressées au sein de la Plateforme ou, lorsque cela est nécessaire, à l’adresse électronique professionnelle associée au Compte.",
+  "Lorsque la Plateforme le permet, l’Utilisateur peut paramétrer certaines préférences de notification. Les notifications strictement nécessaires au fonctionnement, à l’administration ou à la sécurité du service ne peuvent toutefois pas nécessairement être désactivées.",
+
+  "## 8. Suspension et révocation de l’accès à EVALUD",
+  "Un Super-Administrateur peut suspendre, limiter ou révoquer tout ou partie des Autorisations d’un Utilisateur lorsqu’une telle mesure est nécessaire notamment :",
+  "- À la demande de l’Utilisateur ou de l’Organisation dont il relève ;",
+  "- Sur décision d’un Administrateur ;",
+  "- En cas de changement de rôle et des Autorisations, d’Organisation ou de périmètre ;",
+  "- En cas de cessation des fonctions justifiant l’accès de l’Utilisateur ;",
+  "- Lorsque l’Utilisateur n’est plus autorisé à accéder à certaines Données métier ;",
+  "- En cas d’utilisation frauduleuse, abusive ou susceptible de compromettre la sécurité ou le bon fonctionnement de la Plateforme ;",
+  "- En cas de violation grave ou répétée des présentes CGU ;",
+  "- Pour des motifs de sécurité ;",
+  "- Lorsque cette mesure est nécessaire pour des raisons techniques, de sécurité ou pour respecter une obligation légale ou réglementaire.",
+  "En cas d’inactivité pendant une durée de 24 mois, le Compte et/ou le Compte InTerLUD+ de l’Utilisateur peut être supprimé. L’Utilisateur en est préalablement informé et dispose d’un délai de trois semaines pour se reconnecter afin d’éviter la suppression de son Compte et/ou de son Compte InTerLUD+.",
+  "La suspension ou la révocation peut porter sur l’ensemble du Compte ou uniquement sur certaines Autorisations ou certains périmètres d’accès.",
+  "La fermeture du Compte entraîne la cessation des droits d’accès personnels de l’Utilisateur à la Plateforme. Si l’Utilisateur dispose également d’un Compte InTerLUD+, la suspension ou la suppression de l’accès à EVALUD au moyen de son Compte InTerLUD+ n’entraîne pas, par elle-même, la suppression du Compte InTerLUD+ utilisé pour l’authentification aux autres portails numériques développés par le Programme InTerLUD+.",
+  "Cette mesure n’entraîne pas, par elle-même, la désactivation du Compte InterLUD+ de l’Utilisateur associés au SSO InTerLUD+ ni de ses éventuels accès aux autres portails numériques du Programme.",
+  "Lorsque les circonstances le permettent, l’Utilisateur est informé de la suspension ou de la révocation de son accès et de son motif. En cas de risque pour la sécurité de la Plateforme, des données ou des autres Utilisateurs, la suspension peut intervenir sans information préalable.",
+  "Lorsque le Compte a été créé ou attribué dans le cadre des fonctions exercées par l’Utilisateur pour le compte d’une Organisation, celle-ci peut également demander la révocation de ses accès.",
+  "La suspension, la révocation ou la fermeture du Compte d’un Utilisateur n’entraîne pas, par elle-même, la suppression des Données métier rattachées à son Organisation.",
+  "Ces Données métier peuvent demeurer accessibles aux autres Utilisateurs de la même Organisation disposant des Autorisations nécessaires et être conservées lorsqu’elles sont nécessaires à la continuité du suivi des actions, au fonctionnement de la Plateforme ou à l’évaluation du Programme InTerLUD+.",
+  "La suppression, l’archivage ou l’anonymisation des Données métier intervient conformément aux règles applicables à leur conservation et, lorsqu’elles comportent des données à caractère personnel, dans les conditions prévues par la Politique de confidentialité.",
+  "Les données à caractère personnel relatives à l’identité, aux coordonnées, aux Autorisations et à l’utilisation du Compte sont conservées, supprimées ou archivées conformément aux durées et modalités définies dans la Politique de confidentialité.",
+
+  "## 9. Disponibilité, maintenance et évolution",
+  "ROZO met en œuvre des moyens raisonnables afin d’assurer l’accès, la sécurité et le bon fonctionnement de la Plateforme.",
+  "Sous réserve d’opérations de maintenance éventuelles, de mise à jour ou des incidents susceptibles d’en affecter le fonctionnement, la Plateforme est accessible en ligne 7 jours sur 7 et 24 heures sur 24 aux Utilisateurs disposant d’un Compte ou d’un Compte InTerLUD+.",
+  "Compte tenu notamment des caractéristiques du réseau Internet et de la dépendance de la Plateforme à certaines infrastructures et prestations techniques, ROZO ne garantit pas une disponibilité permanente et ininterrompue de la Plateforme ni l’absence totale d’anomalies.",
+  "Pour la bonne gestion de la Plateforme, l’accès à tout ou partie de la Plateforme peut notamment être temporairement suspendu en cas :",
+  "- De maintenance préventive ou corrective ;",
+  "- De mise à jour ou d’évolution de la Plateforme ;",
+  "- De nécessité liée à la sécurité ;",
+  "- De correction d’une anomalie ;",
+  "- D’incident affectant une infrastructure ou un prestataire technique ;",
+  "- De problème susceptible de perturber le fonctionnement de la Plateforme ou d’entrer en contravention avec la réglementation en vigueur ;",
+  "- De force majeure ou d’un événement échappant au contrôle raisonnable de ROZO.",
+  "En aucun cas, ROZO ne pourra voir sa responsabilité engagée en cas d’indisponibilité de la Plateforme et/ou d’impossibilité temporaire d’accéder à tout ou partie de la Plateforme et aucune indemnisation ne saurait être due en conséquence.",
+  "Lorsque les circonstances le permettent et qu’une interruption programmée est susceptible d’avoir une incidence significative sur l’utilisation de la Plateforme, ROZO s’efforce d’en informer les Utilisateurs par un moyen approprié dans un délai raisonnable.",
+
+  "## 10. Services tiers et liens vers d’autres services",
+  "Le fonctionnement de la Plateforme repose sur plusieurs services techniques fournis par des prestataires tiers, notamment en matière d’hébergement, de stockage, de gestion de bases de données, de messagerie transactionnelle, de supervision technique et d’accès à certains fichiers.",
+  "À la date des présentes CGU, ces services comprennent notamment « Clever Cloud » pour l’hébergement de la Plateforme, « MongoDB Atlas » pour l’hébergement et la gestion de la base de données, « Microsoft SharePoint » et « Microsoft Graph » pour le stockage et l’accès à certains fichiers, « Brevo » pour l’envoi de courriels transactionnels et « Sentry » pour la détection, le suivi et le diagnostic d’incidents techniques.",
+  "Le recours à ces services peut entraîner une indisponibilité temporaire ou une dégradation de certaines fonctionnalités d’EVALUD lorsqu’un incident, une opération de maintenance ou une interruption affecte le service concerné. ROZO ne saurait garantir la disponibilité permanente et ininterrompue des services ou infrastructures exploités par des tiers et échappant à son contrôle raisonnable.",
+  "Lorsque ces prestataires sont amenés à traiter des données à caractère personnel dans le cadre de la fourniture de leurs services, les modalités applicables à ces traitements sont précisées dans la Politique de confidentialité.",
+  "### Liens vers les autres outils du Programme InTerLUD+",
+  "La Plateforme peut contenir des liens permettant à l’Utilisateur d’accéder à d’autres outils, plateformes ou portails numériques mis à disposition dans le cadre du Programme InTerLUD+.",
+  "Ces outils et services peuvent faire l’objet de conditions générales d’utilisation, de mentions légales et de politiques de confidentialité qui leur sont propres, dont l’Utilisateur est invité à prendre connaissance lorsqu’il y accède.",
+  "L’utilisation du SSO InTerLUD+ commun aux différents portails numériques développés dans le cadre du Programme implique uniquement la transmission des informations strictement nécessaires à l’identification, à l’authentification de l’Utilisateur et à la gestion de ses Autorisations.",
+  "La présence de liens entre EVALUD et les autres outils ou services du Programme n’implique pas, par elle-même, la transmission, le partage ou la mise en commun des Données métier ou des données à caractère personnel traitées dans EVALUD.",
+  "Lorsque des interconnexions sont mises en œuvre entre EVALUD et d’autres outils du Programme InTerLUD+, les Données métier peuvent toutefois être transmises, rendues accessibles ou réutilisées dans la mesure nécessaire au fonctionnement des fonctionnalités concernées. Lorsqu’une transmission ou une interconnexion de données est mise en œuvre entre plusieurs outils du Programme, l’Utilisateur en est informé conformément aux conditions applicables et, s’agissant de données à caractère personnel à la Politique de confidentialité concernée.",
+  "### Liens vers des sites et ressources externes",
+  "La Plateforme peut également contenir des liens hypertextes donnant accès à des sites internet, documents ou ressources édités par des tiers, notamment à des fins d’information, de documentation ou de présentation de sources utilisées dans le cadre d’EVALUD.",
+  "Ces sites, documents et ressources sont placés sous la responsabilité de leurs éditeurs respectifs et peuvent être soumis à leurs propres conditions d’utilisation et politiques de confidentialité.",
+  "ROZO n’exerce pas de contrôle sur la disponibilité, le contenu, l’évolution ou la mise à jour de ces sites et ressources externes. La présence d’un lien hypertexte n’emporte, sauf indication expresse contraire, aucune approbation ni garantie de ROZO quant aux informations, produits ou services proposés par le tiers concerné.",
+  "ROZO ne saurait être tenue responsable des conséquences résultant de l’utilisation d’un site, d’un service ou d’une ressource externe lorsque celles-ci sont exclusivement imputables au tiers concerné et échappent au contrôle raisonnable de ROZO.",
+  "L’Utilisateur est invité à prendre connaissance des conditions d’utilisation et, le cas échéant, des règles relatives à la protection des données applicables au site, outil ou service auquel il accède.",
+
+  "## 11. Propriété intellectuelle",
+  "### Propriété de la Plateforme",
+  "La Plateforme, incluant sa structure, son architecture, ses éléments constitutifs, notamment ses interfaces, logiciels, codes sources, codes exécutables, bases de données, textes, éléments graphiques et documentaires, méthodes, modèles, données et contenus, sont protégés, en tout ou partie, par les droits de propriété intellectuelle et appartiennent, selon leur nature, à ROZO, aux partenaires du Programme ou à leurs titulaires respectifs étant précisé que les cas où ROZO ne serait pas titulaire des droits de propriété intellectuelle sur certains éléments, il dispose cependant des droits d’utilisation desdits éléments, incluant le droit de concéder des sous-licences d’utilisation.",
+  "Les présentes CGU n’emportent aucun transfert au bénéfice de l’Utilisateur ou de son Organisation des droits de propriété intellectuelle portant sur la Plateforme ou sur les éléments qui la composent.",
+  "### Droit d’utilisation de la Plateforme",
+  "Pendant la durée de son accès, ROZO accorde à l’Utilisateur un droit personnel, non exclusif, non cessible, gratuit et révocable d’accéder à la Plateforme et d’en utiliser les fonctionnalités pour les besoins professionnels de son Organisation conformément à la destination d’EVALUD et aux présentes CGU.",
+  "Ce droit comprend notamment la faculté de renseigner et consulter les Données métier auxquelles l’Utilisateur est habilité à accéder, d’effectuer les calculs et simulations proposés par la Plateforme afin d’obtenir les Résultats et d’utiliser les fonctionnalités d’affichage, de téléchargement, de stockage et d’export expressément mises à sa disposition.",
+  "Tout autre usage de la Plateforme est interdit sans l’autorisation préalable et écrite de ROZO, sous réserve d’une décision de ROZO ou de ses ayants-droits de mettre à disposition de tous, et gratuitement, les codes sources de la Plateforme dans le cadre de licence dite open source.",
+  "En conséquence, l’Utilisateur s’engage notamment à respecter les droits de propriété intellectuelle portant sur la Plateforme et à ne pas, sans l’accord préalable écrit de ROZO :",
+  "- Reproduire, représenter, adapter, modifier ou diffuser tout ou partie de la Plateforme en dehors des fonctionnalités et usages expressément prévus par les présentes CGU ;",
+  "- De commercialiser, louer, céder, sous-licencier, ou mettre la Plateforme à disposition de tiers non habilités ;",
+  "- Tenter d’accéder au code source, de décompiler, désassembler ou procéder à une ingénierie inverse de la Plateforme, sous réserve des droits impérativement reconnus par la loi ;",
+  "- D’effectuer des extractions ou réutilisations de tout ou partie substantielle des bases de données de la Plateforme ou des extractions répétées et systématiques excédant les conditions normales d’utilisation du service ;",
+  "- Supprimer ou modifier les mentions relatives aux droits de propriété intellectuelle, aux sources ou à l’origine des contenus figurant sur la Plateforme.",
+  "Tout acte mentionné ci-dessus sans l’autorisation expresse de ROZO est donc interdit et constituerait une contrefaçon sanctionnée par les articles L.335-2 et suivants du Code de la Propriété Intellectuelle ou une atteinte à une base de données sanctionnée par les articles L.342-1 et suivants du Code de la Propriété Intellectuelle.",
+  "Les présentes CGU ne confèrent à l’Utilisateur aucun droit de propriété sur la Plateforme et ses éléments constitutifs et leur mise à disposition temporaire ne saurait s’analyser comme la cession d’un quelconque droit de propriété intellectuelle à votre bénéfice, ni aucun autre droit que ceux prévus par les CGU.",
+  "### Données métier",
+  "Les Données métier renseignées, importées ou communiquées dans EVALUD par l’Utilisateur et les droits de propriété intellectuelle qui y sont éventuellement attachés, demeurent la propriété de leurs titulaires respectifs.",
+  "L’Utilisateur garantit disposer des droits et autorisations nécessaires pour utiliser et communiquer ces Données métier dans le cadre de la Plateforme.",
+  "Dans la mesure nécessaire au fonctionnement d’EVALUD, l’Utilisateur autorise ROZO et les prestataires intervenant pour son compte à héberger, reproduire, traiter, afficher et exploiter techniquement les Données métier aux seules fins de fourniture du service, de maintenance, de sécurité et, notamment dans les conditions prévues à l’article 9 aux fins d’évaluation du Programme InTerLUD+.",
+  "Cette autorisation s’exerce dans le respect de la réglementation applicable en matière de protection des données à caractère personnel, selon les modalités précisées dans la Politique de confidentialité.",
+  "### Résultats et documents générés par la Plateforme",
+  "Les Résultats, et les droits de propriété intellectuelle qui y sont éventuellement attachés, si tant est qu’ils existent, sont la propriété de ROZO, sous réserve des droits préexistants des Utilisateurs et des tiers.",
+  "L'Utilisateur et son Organisation sont toutefois librement autorisés, à titre gratuit et pour la durée des droits de propriété intellectuelle, à télécharger, conserver, reproduire, modifier, partager et exploiter ces Résultats.",
+  "Ils peuvent notamment les utiliser :",
+  "- Pour le suivi et l’évaluation de leurs actions de logistique urbaine durable ;",
+  "- Dans leurs rapports, études, bilans et documents internes ;",
+  "- Dans des présentations ou échanges avec leurs partenaires ;",
+  "- Dans leurs documents de reporting ;",
+  "- Dans leurs communications institutionnelles ou professionnelles.",
+  "Ces Résultats peuvent également être communiqués à des tiers lorsque cela est nécessaire aux activités de l’Organisation.",
+  "Lorsqu’un Résultat ou document est diffusé publiquement, l’Utilisateur et l’Organisation veillent, dans la mesure où ces informations sont disponibles, à conserver les mentions de source, la date du calcul ou du document ainsi que les éventuelles réserves ou limites méthodologiques qui l’accompagnent.",
+  "L’Utilisateur s’interdit de modifier ou de présenter un Résultat d’une manière susceptible d’induire en erreur sur sa portée, sa source ou les hypothèses sur lesquelles il repose.",
+  "L’autorisation prévue au présent article ne confère aucun droit sur les méthodes, modèles de calcul, algorithmes, facteurs, paramètres, bases de données ou autres éléments sous-jacents utilisés pour produire les Résultats.",
+  "### Marques et signes distinctifs",
+  "Les dénominations, marques, logos et autres signes distinctifs sur la Plateforme sont des Marques déposées ou non appartenant exclusivement à ROZO ou à l’un des porteurs du Programme INTERLUD+.",
+  "Leur présence sur la Plateforme ou un Résultat n’autorise pas l’Utilisateur à les exploiter séparément. L’Utilisateur peut néanmoins conserver les mentions et logos intégrés aux documents générés par la Plateforme et citer EVALUD, ROZO ou le Programme InTerLUD+ afin d’indiquer la source d’un Résultat.",
+  "Toute autre utilisation d’une marque ou d’un logo à des fins étrangères à cette identification de la source nécessite l’autorisation préalable de son titulaire.",
+
+  "## 12. Responsabilité",
+  "### Equipements de l’Utilisateur",
+  "Comme il appartient à l’Utilisateur ou à son Organisation de disposer des équipements, logiciels, moyens de connexion et configurations nécessaires à l’utilisation de la Plateforme et de prendre les précautions raisonnables permettant de sécuriser son environnement informatique, ROZO ne saurait être tenue responsable des dommages résultant exclusivement d’une défaillance, d’une mauvaise utilisation de l’équipement par l’Utilisateur et/ou d'incident lié à l'utilisation de cet équipement lors de l’utilisation de la Plateforme.",
+  "### Plateforme et services de tiers",
+  "ROZO met en œuvre les moyens raisonnables nécessaires afin d’assurer le fonctionnement, la sécurité et la disponibilité de la Plateforme dans les conditions prévues aux présentes CGU.",
+  "ROZO ne saurait être tenue responsable des dommages résultant d’un événement de force majeure ou d’un fait exclusivement imputable à l’Utilisateur, à son Organisation ou à un tiers sur lequel ROZO n’exerce aucun contrôle.",
+  "L’Utilisateur connait et accepte les caractéristiques et les limites du réseau Internet et, notamment les caractéristiques fonctionnelles et des performances techniques du réseau Internet ; les problèmes liés à connexion et/ou d'accès au réseau Internet et/ou aux sites web ; les problèmes liés à la disponibilité et à l'encombrement des réseaux ; les problèmes liés à la défaillance ou à la saturation des réseaux ; les problèmes liés au temps de transit, à l’accès aux informations mises en ligne, au temps de réponse pour afficher, consulter, interroger ou autrement transférer des données ; les risques d’interruption ; l'absence de protection de certaines données contre des détournements éventuels ou piratage ; les risques de contamination par d’éventuels virus circulant sur lesdits réseaux, etc. pour lesquelles la responsabilité de ROZO ne saurait être engagée.",
+  "ROZO ne saurait être tenue pour responsable :",
+  "- En cas de défaut, de perte, de retard ou d’erreur de transmission de données qui sont indépendants de sa volonté ;",
+  "- Au cas où l’Utilisateur ne parvient pas à accéder ou à utiliser la Plateforme pour quelque raison que ce soit ;",
+  "- Si, pour quelque raison que ce soit, la connexion à la Plateforme devait être interrompue.",
+  "Aucune indemnisation ne saurait être due en conséquence.",
+  "La responsabilité de ROZO ne saurait être engagée du seul fait d’une interruption temporaire nécessaire à une opération de maintenance, de mise à jour, de sécurité ou de correction d’une anomalie, comme indiqué à l’article 9 des CGU.",
+  "ROZO ne saurait davantage être tenue responsable d’un défaut, d’un retard ou d’une interruption résultant exclusivement d’un événement indépendant de sa volonté et échappant à son contrôle raisonnable.",
+  "La Plateforme repose également sur des services techniques fournis par des tiers, tels que ceux mentionnés à l’article 10. ROZO ne saurait être tenue responsable des dysfonctionnements exclusivement imputables à ces prestataires ou à des infrastructures tierces et échappant à son contrôle raisonnable.",
+  "L’Utilisateur demeure responsable de l’utilisation qu’il fait de la Plateforme et du respect des présentes CGU. ROZO ne saurait être tenue responsable des conséquences résultant d’une utilisation de la Plateforme contraire aux présentes CGU, à la réglementation applicable qui serait imputable à l’Utilisateur, ou des dommages causés à l’Utilisateur, à des tiers et/ou à l’équipement de l’Utilisateur du fait de sa connexion ou de son utilisation du Site.",
+  "### Données métier",
+  "L’Utilisateur demeure responsable de l’exactitude, de la qualité, de l’exhaustivité et de l’actualité des Données métier qu’il saisit, importe ou communique sur la Plateforme.",
+  "ROZO ne saurait être tenue responsable des dommages directs ou indirects et des conséquences résultant de Données métier erronées, incomplètes, obsolètes ou inadaptées renseignées par l’Utilisateur ou son Organisation.",
+  "Les Données métier renseignées dans la Plateforme peuvent être utilisées, dans la mesure nécessaire, afin d’assurer le fonctionnement de la Plateforme, de réaliser les analyses, calcul et estimations demandés, de suivre les actions des Organisations et de contribuer à l’évaluation qualitative et quantitative du Programme InTerLUD+.",
+  "Lorsque ces Données métier comportent des données à caractère personnel, celles-ci ne sont communiquées que dans la mesure où leur traitement est nécessaire à la finalité poursuivie et dans les conditions précisées dans la Politique de confidentialité.",
+  "ROZO ne garantit pas la sécurité des Données métier collectées et traitées dans le cadre du fonctionnement de la Plateforme au regard des particularités du réseau Internet et des limites présentées par le réseau en termes de sécurité.",
+  "### Résultats et documents générés par la Plateforme",
+  "Les Résultats affichés par EVALUD dépendent notamment de la qualité et de l’exhaustivité des Données métier saisies par l’Utilisateur, des hypothèses méthodologiques employées, du fichier de calcul, des facteurs de conversion, des valeurs par défaut et de l’état des connaissances disponibles à la date du calcul.",
+  "Les Résultats fournis par EVALUD reposent notamment sur les Données métier renseignées par l’Utilisateur, les paramètres et hypothèses méthodologiques applicables ainsi que, le cas échéant, sur des facteurs de conversion, valeurs de référence ou valeurs par défaut.",
+  "En conséquence, ROZO ne garantit pas que les Résultats soient exempts d’erreurs, exhaustifs ou adaptés à l’ensemble des usages ou besoins particuliers de l’Utilisateur.",
+  "Les Résultats constituent des estimations et des outils d’aide à l’analyse et à la décision. Ils ne constituent ni une certification ni une garantie des économies d’énergie ou gains environnementaux effectivement obtenus.",
+  "Il appartient en conséquence à l’Utilisateur d’apprécier la pertinence des Résultats au regard de l’usage envisagé et de procéder, préalablement à toute décision ou opération fondée sur ceux-ci, aux vérifications appropriées. L’Utilisateur demeure seul responsable de l’utilisation qu’il fait des Résultats et des décisions prises sur leur fondement.",
+  "Lorsqu’une décision utilisant tout ou partie des Résultats présente des conséquences réglementaires, contractuelles, financières ou opérationnelles significatives, il appartient à l’Utilisateur d’effectuer les vérifications complémentaires qu’il estime nécessaires.",
+  "Dans les limites autorisées par la réglementation applicable, la responsabilité de ROZO ne saurait être engagée au titre des conséquences résultant d’une utilisation des Résultats sans réalisation des vérifications requises au regard de leur nature et de l’usage envisagé, ou d’une utilisation des Résultats à des fins autres que celles pour lesquelles la Plateforme est destinée.",
+  "ROZO ne garantit pas que les Résultats produits par EVALUD pourront, à eux seuls, répondre à une obligation réglementaire, contractuelle, comptable ou de reporting spécifique de l’Utilisateur.",
+  "ROZO ne saurait être tenue responsable d’une décision prise sur le seul fondement d’un Résultat lorsque le dommage résulte d’informations inexactes ou incomplètes renseignées par l’Utilisateur, d’une mauvaise interprétation du Résultat ou de la méconnaissance des réserves et limites méthodologiques portées à sa connaissance.",
+  "L’Utilisateur ne peut utiliser un Résultat pour prendre certaines décisions concernant une personne, pour contourner la loi, surveiller illicitement des tiers, effectuer une identification non autorisée.",
+
+  "## 13. Données personnelles – Cookies",
+  "L’utilisation de la Plateforme EVALUD implique la collecte et le traitement de certaines données à caractère personnel.",
+  "Afin d’évaluer le fonctionnement d’EVALUD, les impacts et bénéfices du Programme InTerLUD+ et les besoins de ses bénéficiaires, ROZO peut inviter les Utilisateurs à participer à des questionnaires de satisfaction ou d’évaluation qualitative ou quantitative.",
+  "La participation à ces questionnaires est facultative et l’absence de participation n’a aucune incidence sur l’accès normal de l’Utilisateur à la Plateforme.",
+  "Les modalités de traitement des coordonnées utilisées pour l’envoi de ces invitations ainsi que des réponses éventuellement fournies sont précisées le cas échéant, dans une notice d’information spécifique présentée à l’occasion du questionnaire.",
+  "Chaque sollicitation précise que la participation est facultative et informe l’Utilisateur de la possibilité de demander à ne plus recevoir de sollicitations ultérieures de même nature, notamment en répondant directement au courriel reçu. ROZO prend alors en compte cette demande et met à jour en conséquence la base de données utilisée pour l’envoi de ces sollicitations.",
+  "La Plateforme peut également impliquer l’utilisation de Cookies ou autres traceurs, notamment lorsqu’ils sont nécessaires à l’authentification, au maintien de la session, à la sécurité ou au fonctionnement technique du service.",
+  "Les catégories de données traitées, les finalités et bases légales des traitements, leurs destinataires, leurs durées de conservation, les droits des personnes concernées ainsi que les informations relatives aux cookies et autres traceurs utilisés sont précisés dans la Politique de confidentialité d’EVALUD.",
+
+  "## 14. Non-renonciation et nullité d’une clause des CGU",
+  "Le fait pour l'une des Parties de ne pas se prévaloir d'un manquement par l'autre partie à l'une quelconque des obligations visées dans les présentes CGU ne saurait être interprété pour l'avenir comme une renonciation à l'obligation en cause.",
+  "Si l’une quelconque des stipulations des présentes CGU devait être déclarée nulle, invalide ou inapplicable, en tout ou partie, les autres stipulations demeureraient pleinement applicables. La stipulation concernée sera, dans la mesure du possible, remplacée par une stipulation valable produisant des effets aussi proches que possible de ceux initialement recherchés.",
+
+  "## 15. Durée",
+  "Les présentes CGU entrent en vigueur à compter de la première acceptation en ligne par l’Utilisateur et s’appliquent à l’Utilisateur aussi longtemps qu’il accède à la Plateforme ou utilise ses fonctionnalités, et jusqu’à la suppression de son Compte.",
+
+  "## 16. Modification des CGU",
+  "ROZO peut modifier les CGU afin de tenir compte d’une évolution du service, de ses fonctionnalités, de sa gouvernance, de la sécurité ou de la réglementation applicable.",
+  "La date d’entrée en vigueur de chaque version figure dans le document.",
+  "Lorsque les modifications sont substantielles, notamment lorsqu’elles affectent les droits ou obligations des Utilisateurs, ceux-ci en sont informés par un moyen approprié avant l’entrée en vigueur de la nouvelle version et sont invités à l’accepter lors de leur prochaine connexion ou selon toute autre modalité permettant d’en conserver la preuve.",
+  "Les modifications purement formelles, rédactionnelles ou destinées à corriger une erreur sans modifier substantiellement les droits et obligations des Utilisateurs peuvent faire l’objet d’une simple information.",
+  "ROZO conserve les versions successives des CGU ainsi que, lorsque cela est applicable, les éléments permettant d’établir leur acceptation par l’Utilisateur.",
+
+  "## 17. Droit applicable et règlement des différends",
+  "Les présentes CGU sont régies par le droit français.",
+  "En cas de difficulté relative à l’interprétation ou à l’exécution des présentes CGU, les parties s’efforcent de rechercher une solution amiable.",
+  "A cette fin, l’Utilisateur peut contacter ROZO à l’adresse suivante : ROZO – EVALUD / Programme InTerLUD+, 23 rue Daviel, 75013 Paris, ou par courriel à contact@interlud.green",
+  "À défaut d’accord amiable, tout litige concernant l’interprétation ou l’exécution des présentes CGU relève des juridictions compétentes conformément aux règles légales applicables.",
+
+  "## 18. Contact et assistance",
+  "Toute question ou remarque relative aux présentes CGU peut être adressée à ROZO à l’adresse suivante : contact@interlud.green",
+  "Les demandes relatives au fonctionnement d’EVALUD, à un incident technique ou à un besoin d’assistance peuvent être adressées à : contact@interlud.green",
+  "L’Utilisateur fournit les éléments strictement nécessaires au diagnostic et veille à ne pas transmettre inutilement de données confidentielles ou personnelles qui ne seraient pas nécessaires au traitement de sa demande.",
+]
 
 export default function Conditions() {
-  return (
-    <div className="w-full max-w-4xl mx-auto px-4 py-8">
-      <div className="bg-white rounded-lg shadow-sm p-8 space-y-6">
-        <div className="border-b border-gray-200 pb-4">
-          <h1 className="text-3xl font-bold text-gray-900">Conditions Générales d'Utilisation</h1>
-          <p className="text-sm text-gray-500 mt-2">Dernière mise à jour : {new Date(RGPD_LAST_UPDATE).toLocaleDateString('fr-FR', { timeZone: 'UTC' })}</p>
-        </div>
-
-        <div className="prose max-w-none space-y-6">
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">1. Objet</h2>
-            <p className="text-gray-700 leading-relaxed">
-              Les présentes Conditions Générales d'Utilisation (ci-après "CGU") ont pour objet de définir les conditions d'accès et d'utilisation de la plateforme InTerLUD+.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">2. Acceptation des CGU</h2>
-            <p className="text-gray-700 leading-relaxed">
-              L'utilisation de la plateforme InTerLUD+ implique l'acceptation pleine et entière des présentes CGU. 
-              En accédant et en utilisant ce service, vous reconnaissez avoir lu, compris et accepté d'être lié par ces conditions.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">3. Description du service</h2>
-            <p className="text-gray-700 leading-relaxed">
-              InTerLUD+ est une plateforme numérique permettant aux collectivités territoriales et aux acteurs économiques 
-              de déployer des actions volontaires sur le transport de marchandises en ville dans le cadre des chartes de 
-              logistique urbaine durable.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">4. Accès au service</h2>
-            <p className="text-gray-700 leading-relaxed">
-              L'accès à la plateforme est réservé aux utilisateurs ayant créé un compte. L'utilisateur s'engage à fournir 
-              des informations exactes et à mettre à jour ses données personnelles si nécessaire.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">5. Utilisation du service</h2>
-            <p className="text-gray-700 leading-relaxed mb-3">
-              L'utilisateur s'engage à utiliser la plateforme conformément à sa destination et dans le respect des lois et 
-              règlements en vigueur. Il est notamment interdit de :
-            </p>
-            <ul className="list-disc list-inside text-gray-700 space-y-2 ml-4">
-              <li>Utiliser le service à des fins illégales ou frauduleuses</li>
-              <li>Porter atteinte aux droits de tiers</li>
-              <li>Perturber le fonctionnement de la plateforme</li>
-              <li>Tenter d'accéder de manière non autorisée au système</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">6. Propriété intellectuelle</h2>
-            <p className="text-gray-700 leading-relaxed">
-              L'ensemble des contenus présents sur la plateforme (textes, images, logos, etc.) sont protégés par le droit 
-              de la propriété intellectuelle. Toute reproduction ou utilisation non autorisée est interdite.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">7. Responsabilité</h2>
-            <p className="text-gray-700 leading-relaxed">
-              InTerLUD+ s'efforce d'assurer la continuité et la qualité du service, mais ne peut garantir une disponibilité 
-              absolue. L'utilisateur est seul responsable de l'utilisation qu'il fait du service et des données qu'il y introduit.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">8. Modification des CGU</h2>
-            <p className="text-gray-700 leading-relaxed">
-              InTerLUD+ se réserve le droit de modifier les présentes CGU à tout moment. Les utilisateurs seront informés 
-              des modifications importantes. L'utilisation continue du service après modification vaut acceptation des nouvelles CGU.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-900 mb-4">9. Contact</h2>
-            <p className="text-gray-700 leading-relaxed">
-              Pour toute question concernant les présentes CGU, vous pouvez nous contacter via la page de contact de la plateforme.
-            </p>
-          </section>
-        </div>
-      </div>
-    </div>
-  )
+  return <LegalDocument title="Conditions générales d’utilisation de la plateforme EVALUD" subtitle="Version applicable à compter de décembre 2026" blocks={BLOCKS} />
 }
-

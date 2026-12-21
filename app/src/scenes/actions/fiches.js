@@ -14,7 +14,7 @@ export const FICHES = {
     demande: [
       "Le nombre d’aires de livraison dans le périmètre d’étude",
       "Le nombre d’aires de livraison dans l’échantillon représentatif",
-      "Votre objectif d’évolution du nombre de congestions causées par les véhicules de livraison stationnés en double file"
+      "Votre objectif d’évolution, par rapport à la situation de référence, du nombre de congestions causées par les véhicules de livraison stationnés en double file"
     ]
   },
   B3: {
@@ -58,7 +58,8 @@ export const FICHES = {
     demande: [
       "Le nombre d’utilitaires et de poids lourds immatriculés sur le territoire en situation initiale, par motorisation, tonnage et vignette Crit’Air (ou un remplissage automatique à partir des données publiques de votre EPCI)",
       "Le modèle de renouvellement des véhicules émetteurs en véhicules à faibles émissions : automatique ou choisi parmi des scénarios",
-      "Le cas échéant, la part de véhicules renouvelés chaque année grâce à l’action, et la part de ces renouvellements vers l’électrique plutôt que le gaz"
+      "Le cas échéant, la part de véhicules renouvelés chaque année grâce à l’action, et la part de ces renouvellements vers l’électrique plutôt que le gaz",
+      "En ex post, le nombre de véhicules de chaque catégorie"
     ]
   },
   C2: {

@@ -4,6 +4,7 @@ const passport = require("passport");
 const Indicator = require("../models/indicator");
 const ERROR_CODES = require("../utils/errorCodes");
 const { searchRegex, isInvalidSearch } = require("../utils/search");
+const { isObjectId } = require("../utils/collectivityAccess");
 const { capture } = require("../services/sentry");
 const IndicatorValue = require("../models/indicator_value");
 const Log = require("../models/log");
@@ -76,10 +77,18 @@ router.put("/:id", passport.authenticate("admin", { session: false, failWithErro
   }
 });
 
+// Filtre _id de la recherche : absent, une chaîne d'ObjectId, ou { $in: [chaînes d'ObjectId] } (indicateurs d'une fiche)
+const isInvalidIdFilter = (value) => {
+  if (value === undefined || value === null || value === "" || isObjectId(value)) return false;
+  const isInList = value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 1 && Array.isArray(value.$in) && value.$in.every(isObjectId);
+  return !isInList;
+};
+
 router.post("/search", passport.authenticate(["admin", "user"], { session: false, failWithError: true }), async (req, res) => {
   try {
     let query = {};
     
+    if (isInvalidIdFilter(req.body._id)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     if (req.body._id) query._id = req.body._id;
     if (isInvalidSearch(req.body.name)) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     if (req.body.name) query.name = searchRegex(req.body.name);

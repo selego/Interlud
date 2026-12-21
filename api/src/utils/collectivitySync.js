@@ -72,6 +72,7 @@ function principalLineBySiren(masterRows) {
 // - groupings : lignes absentes de la base qui partagent le SIREN d'une autre ligne du master (regroupements) : jamais créées
 // - renamed : lignes rapprochées par SIREN dont le nom diffère de celui en base : rien n'est créé
 // - duplicates : lignes absentes de la base dont le nom reprend celui d'une ligne déjà à créer : jamais créées
+// - homonyms : noms partagés par plusieurs SIREN, sans correspondance certaine en base
 // - obsolete : collectivités en base rapprochées d'aucune ligne du master (hors collectivité de démonstration)
 function compareCollectivities(masterRows, dbCollectivities) {
   const dbBySiren = new Map();
@@ -83,6 +84,18 @@ function compareCollectivities(masterRows, dbCollectivities) {
   });
   const principalLines = principalLineBySiren(masterRows);
 
+  // Le nom est unique en base. Identifier les ambiguïtés avant de proposer une création,
+  // indépendamment de l’ordre des lignes du master.
+  const sirensByName = new Map();
+  for (const entry of [...dbCollectivities, ...masterRows]) {
+    const siren = toSiren(entry.siren);
+    if (!siren) continue;
+    const name = normalizeName(entry.name);
+    if (!sirensByName.has(name)) sirensByName.set(name, new Set());
+    sirensByName.get(name).add(siren);
+  }
+
+  const homonyms = [];
   const matchedIds = new Set();
   const missing = [];
   const groupings = [];
@@ -92,21 +105,27 @@ function compareCollectivities(masterRows, dbCollectivities) {
 
   masterRows.forEach((row) => {
     const bySiren = row.siren ? dbBySiren.get(row.siren) : null;
-    const byName = dbByName.get(normalizeName(row.name));
-    if (byName) matchedIds.add(String(byName._id));
+    const name = normalizeName(row.name);
     if (bySiren) matchedIds.add(String(bySiren._id));
-    if (byName) return;
     if (row.siren && principalLines.get(row.siren) !== row.line) return groupings.push(row);
-    if (bySiren) return renamed.push({ row, collectivity: bySiren });
-    // Même nom (casse et espaces ignorés) qu'une ligne déjà à créer : jamais créée deux fois
-    if (missingNames.has(normalizeName(row.name))) return duplicates.push(row);
-    missingNames.add(normalizeName(row.name));
+    if (bySiren) {
+      if (normalizeName(bySiren.name) !== name) renamed.push({ row, collectivity: bySiren });
+      return;
+    }
+    if (sirensByName.get(name)?.size > 1) return homonyms.push(row);
+    const byName = dbByName.get(name);
+    if (byName) {
+      matchedIds.add(String(byName._id));
+      return;
+    }
+    if (missingNames.has(name)) return duplicates.push(row);
+    missingNames.add(name);
     missing.push(row);
   });
 
   const obsolete = dbCollectivities.filter((c) => c.name !== DEMO_COLLECTIVITY_NAME && !matchedIds.has(String(c._id)));
 
-  return { missing, groupings, renamed, duplicates, obsolete };
+  return { missing, groupings, renamed, duplicates, homonyms, obsolete };
 }
 
 // Sépare les collectivités obsolètes supprimables des autres : supprimable seulement si aucun compteur n'est positif

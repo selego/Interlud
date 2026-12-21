@@ -10,11 +10,12 @@ const Collectivity = require('../models/collectivity');
 const EconomicActor = require('../models/economic_actor');
 const UserObject = require('../models/user');
 const UserActionRightObject = require('../models/user_action_right');
+const Log = require('../models/log');
 const config = require('../config');
 const { validatePassword, pickFields } = require('../utils');
 const { BREVO_TEMPLATES } = require('../utils/constants');
 const ERROR_CODES = require('../utils/errorCodes');
-const { searchRegex, isInvalidSearch } = require('../utils/search');
+const { searchRegex, isInvalidSearch, hasInvalidIds } = require('../utils/search');
 const { toSafeFileName } = require('../utils/fileName');
 const Notification = require('../models/notification');
 
@@ -22,6 +23,11 @@ const brevo = require('../services/brevo');
 const microsoftGraph = require('../services/microsoftGraph');
 const joptimiz = require('../services/joptimiz');
 const { capture } = require('../services/sentry');
+const { renderEmail, escapeHtml, EMAIL_SENDER } = require('../services/emailTemplate');
+const { loginDates } = require('../utils/firstLogin');
+
+// Dates de connexion : posées uniquement à la connexion, jamais par une mise à jour de profil (même super admin)
+const withoutLoginDates = ({ first_login_at, last_login_at, ...rest } = {}) => rest;
 
 // Durée de session : 7 jours (audit SEC-10), identique pour le JWT et le cookie
 const SESSION_DURATION_DAYS = 7;
@@ -90,79 +96,38 @@ const canInvite = (reqUser, { economicActor, collectivity }) => {
 };
 
 // Rôle d'un utilisateur dont l'accès à une collectivité est ouvert : le premier en devient administrateur.
-// Les super admins et les acteurs économiques ne sont jamais promus, et un super admin membre ne compte pas comme administrateur.
+// Les super admins et les acteurs économiques ne sont jamais promus. Un super admin membre ou un compte désactivé
+// (dont les comptes anonymisés) ne compte pas comme administrateur.
 // À appeler avant d'enregistrer l'adhésion : l'utilisateur concerné ne peut alors pas être compté lui-même.
 const openedAccessRole = async (accountRole, collectivityId) => {
   if (accountRole !== 'user') return 'user';
-  const admins = await UserObject.find({ role: { $ne: 'admin' }, collectivities: { $elemMatch: { id: String(collectivityId), role: 'admin', status: 'approved' } } });
+  const admins = await UserObject.find({ role: { $ne: 'admin' }, status: { $ne: 'inactive' }, collectivities: { $elemMatch: { id: String(collectivityId), role: 'admin', status: 'approved' } } });
   return admins.length ? 'user' : 'admin';
 };
-
-// Logo InTerLUD+ pour les emails (URL publique)
-const INTERLUD_LOGO_URL = 'https://www.interlud.green/images/interlud-plus@2x.png';
-
-const emailLogoBanner = () => `
-  <div style="background: #ffffff; padding: 24px 30px; text-align: center; border-radius: 12px 12px 0 0; border-bottom: 1px solid #EEEEEE;">
-    <img src="${INTERLUD_LOGO_URL}" alt="InTerLUD+" height="40" style="height: 40px; vertical-align: middle;" />
-  </div>`;
-
-// Échappement des valeurs saisies librement (noms) insérées dans le HTML des mails
-const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-
-// Gabarit commun des mails d'accès à une collectivité (même présentation que « Demande d'accès »)
-const accessEmailHTML = ({ title, greetingName, paragraphs, ctaUrl, ctaLabel }) => `
-  <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-    <div style="background-color: #2DAC6A; padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-      <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">${title}</h1>
-    </div>
-
-    <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-      <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${greetingName ? ` ${escapeHtml(greetingName)}` : ''},</p>
-
-      ${paragraphs.map((paragraph) => `<p style="font-size: 16px; margin-bottom: 20px;">${paragraph}</p>`).join('\n      ')}
-
-      <div style="text-align: center; margin: 40px 0;">
-        <a href="${escapeHtml(ctaUrl)}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-          ${ctaLabel}
-        </a>
-      </div>
-
-      <p style="font-size: 16px; margin-bottom: 0;">
-        Cordialement,<br>
-        <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
-      </p>
-    </div>
-
-    <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-      <p style="font-size: 12px; color: #768776; margin: 0;">
-        © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
-      </p>
-    </div>
-  </div>
-`;
 
 // Mail à l'utilisateur dont la demande d'accès vient d'être approuvée ; un échec n'annule pas l'approbation
 async function sendAccessOpenedEmail(user, collectivityName) {
   try {
     if (user.status === 'inactive') return;
-    await brevo.sendEmail(
-      accessEmailHTML({
-        title: 'Votre accès est ouvert',
-        greetingName: user.name,
-        paragraphs: [
-          `Votre demande d'accès à la collectivité <strong>${escapeHtml(collectivityName)}</strong> a été acceptée : votre accès est désormais ouvert sur la plateforme <strong>Evalud</strong>, du programme <strong>InTerLUD+</strong>.`,
-          'Vous pouvez dès maintenant vous connecter pour suivre et renseigner les actions de votre collectivité.',
-        ],
-        ctaUrl: config.APP_URL,
-        ctaLabel: 'Se connecter à Evalud',
-      }),
-      {
-        subject: `Votre accès à ${collectivityName} est ouvert sur Evalud`,
-        sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
-        to: [{ email: user.email }],
-      }
-    );
+    const { html, text } = renderEmail({
+      title: 'Votre accès est ouvert',
+      preheader: `Votre demande d'accès à ${collectivityName} a été acceptée.`,
+      greetingName: user.name,
+      paragraphs: [
+        `Votre demande d'accès à la collectivité <strong>${escapeHtml(collectivityName)}</strong> a été acceptée : votre accès est désormais ouvert sur la plateforme <strong>Evalud</strong>, du programme <strong>InTerLUD+</strong>.`,
+        'Vous pouvez dès maintenant vous connecter pour suivre et renseigner les actions de votre collectivité.',
+      ],
+      ctaUrl: config.APP_URL,
+      ctaLabel: 'Se connecter à Evalud',
+      footerReason: "Vous recevez ce message car vous avez demandé l'accès à une collectivité sur la plateforme Evalud.",
+    });
+    await brevo.sendEmail(html, {
+      subject: `Votre accès à ${collectivityName} est ouvert sur Evalud`,
+      sender: EMAIL_SENDER,
+      to: [{ email: user.email }],
+      textContent: text,
+      tags: ['acces-ouvert'],
+    });
   } catch (error) {
     capture(error);
   }
@@ -193,26 +158,30 @@ async function alertPlatformAdmins(user, collectivity, { joined = false, organiz
       });
     }
     for (const admin of recipients) {
+      const { html, text } = renderEmail({
+        title: joined ? 'Nouvel inscrit' : "Nouvelle demande d'accès",
+        preheader: joined ? `Nouvel inscrit sur ${collectivity.name}.` : `Nouvelle demande d'accès à ${collectivity.name}.`,
+        greetingName: admin.name,
+        paragraphs: joined
+          ? [`${who} a rejoint la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`]
+          : [
+              `${who} a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`,
+              'La demande est en attente de validation par les administrateurs de la collectivité.',
+            ],
+        ctaUrl: `${config.APP_URL}/collectivity?collectivityId=${collectivity._id}`,
+        ctaLabel: 'Voir la collectivité',
+        footerReason: config.ADMIN_ALERT_RECIPIENTS.length
+          ? "Vous recevez ce message car votre adresse est inscrite pour recevoir les alertes d'accès de la plateforme Evalud."
+          : 'Vous recevez ce message car vous êtes administrateur de la plateforme Evalud ; vous pouvez désactiver ces notifications dans vos paramètres.',
+      });
       await brevo
-        .sendEmail(
-          accessEmailHTML({
-            title: joined ? 'Nouvel inscrit' : "Nouvelle demande d'accès",
-            greetingName: admin.name,
-            paragraphs: joined
-              ? [`${who} a rejoint la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`]
-              : [
-                  `${who} a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`,
-                  'La demande est en attente de validation par les administrateurs de la collectivité.',
-                ],
-            ctaUrl: `${config.APP_URL}/collectivity?collectivityId=${collectivity._id}`,
-            ctaLabel: 'Voir la collectivité',
-          }),
-          {
-            subject: joined ? `Nouvel inscrit sur ${collectivity.name} (Evalud)` : `Nouvelle demande d'accès à ${collectivity.name} (Evalud)`,
-            sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
-            to: [{ email: admin.email }],
-          }
-        )
+        .sendEmail(html, {
+          subject: joined ? `Nouvel inscrit sur ${collectivity.name} (Evalud)` : `Nouvelle demande d'accès à ${collectivity.name} (Evalud)`,
+          sender: EMAIL_SENDER,
+          to: [{ email: admin.email }],
+          textContent: text,
+          tags: ['alerte-admins-plateforme'],
+        })
         .catch(capture);
     }
   } catch (error) {
@@ -268,7 +237,7 @@ router.post('/signin', async (req, res) => {
     let economicActor = null;
     if (user.role === 'economic_actor') economicActor = await EconomicActor.findById(user.economic_actor_id);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -370,7 +339,7 @@ router.get('/sso/joptimiz', async (req, res) => {
     }
     if (user.status === 'inactive') return res.redirect(`${config.APP_URL}/auth?sso_error=${encodeURIComponent(ERROR_CODES.ACCOUNT_INACTIVE)}`);
 
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -386,7 +355,7 @@ router.get('/sso/joptimiz', async (req, res) => {
 router.get('/signin_token', passport.authenticate(['user', 'admin'], { session: false }), async (req, res) => {
   try {
     const { user } = req;
-    user.set({ last_login_at: Date.now() });
+    user.set(loginDates(user));
     await user.save();
 
     const token = jwt.sign({ _id: user._id }, config.SECRET, { expiresIn: JWT_MAX_AGE });
@@ -413,30 +382,24 @@ router.post('/forgot_password', async (req, res) => {
     obj.set({ password_reset_token: token, password_reset_expires: Date.now() + 7200000 }); //2h
     await obj.save();
 
-    await brevo.sendEmail(
-      `<div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-      <div style="background-color: #2DAC6A; padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-        <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Réinitialisation de votre mot de passe</h1>
-      </div>
-      <div style="padding: 40px 30px; background: #F9FFFC;">
-        <p style="margin: 0 0 16px;">Bonjour ${escapeHtml(obj.name)},</p>
-        <p style="margin: 0 0 16px;">Vous avez demandé la réinitialisation de votre mot de passe. Cliquez sur le bouton ci-dessous pour en définir un nouveau :</p>
-        <div style="text-align: center; margin: 32px 0;">
-          <a href="${config.APP_URL}/auth/reset?token=${token}" style="display: inline-block; background-color: #2DAC6A; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 32px; border-radius: 30px;">Réinitialiser mon mot de passe</a>
-        </div>
-        <p style="margin: 0 0 8px; font-size: 14px; color: #768776;">Ce lien est valable pendant 2 heures.</p>
-        <p style="margin: 0; font-size: 14px; color: #768776;">Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.</p>
-      </div>
-      <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 12px 12px;">
-        <p style="font-size: 12px; color: #768776; margin: 0;">© ${new Date().getFullYear()} Evalud - Programme InTerLUD+</p>
-      </div>
-    </div>`,
-      {
-        subject: 'Réinitialisation de votre mot de passe',
-        sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
-        to: [{ email: obj.email }],
-      },
-    );
+    const { html, text } = renderEmail({
+      title: 'Réinitialisation de votre mot de passe',
+      preheader: 'Ce lien pour définir un nouveau mot de passe est valable pendant 2 heures.',
+      greetingName: obj.name,
+      paragraphs: ['Vous avez demandé la réinitialisation de votre mot de passe. Cliquez sur le bouton ci-dessous pour en définir un nouveau :'],
+      ctaUrl: `${config.APP_URL}/auth/reset?token=${token}`,
+      ctaLabel: 'Réinitialiser mon mot de passe',
+      notes: ['Ce lien est valable pendant 2 heures.', "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail."],
+      withSignature: false,
+      footerReason: 'Vous recevez ce message car une réinitialisation du mot de passe de votre compte Evalud a été demandée.',
+    });
+    await brevo.sendEmail(html, {
+      subject: 'Réinitialisation de votre mot de passe',
+      sender: EMAIL_SENDER,
+      to: [{ email: obj.email }],
+      textContent: text,
+      tags: ['mot-de-passe-oublie'],
+    });
   } catch (error) {
     capture(error);
     if (!res.headersSent) return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
@@ -488,6 +451,45 @@ router.post('/reset_password', passport.authenticate('user', { session: false })
   }
 });
 
+// Historique d'un utilisateur (super admin) : dates de compte et de connexion, puis ses modifications de données, les plus récentes d'abord
+const HISTORY_PAGE_SIZE = 20;
+router.get('/:id/history', passport.authenticate('admin', { session: false }), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+    const user = await UserObject.findById(req.params.id);
+    if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const query = { user_id: String(user._id) };
+    const total = await Log.countDocuments(query);
+    const logs = await Log.find(query)
+      .sort({ date: -1, _id: -1 })
+      .skip((page - 1) * HISTORY_PAGE_SIZE)
+      .limit(HISTORY_PAGE_SIZE);
+
+    return res.status(200).send({
+      ok: true,
+      data: {
+        dates: {
+          created_at: user.createdAt,
+          invitation_sent_at: user.invitation_sent_at,
+          invitation_accepted_at: user.invitation_accepted_at,
+          first_login_at: user.first_login_at,
+          last_login_at: user.last_login_at,
+          status: user.status,
+        },
+        logs,
+        total,
+        page,
+        per_page: HISTORY_PAGE_SIZE,
+      },
+    });
+  } catch (error) {
+    capture(error);
+    return res.status(500).send({ ok: false, code: ERROR_CODES.SERVER_ERROR });
+  }
+});
+
 router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, failWithError: true }), async (req, res) => {
   try {
     const data = await UserObject.findOne({ _id: req.params.id });
@@ -503,6 +505,7 @@ router.get('/:id', passport.authenticate(['admin', 'user'], { session: false, fa
 router.post('/search', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
     if (!canSearchUsers(req.user, req.body || {})) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
+    if (hasInvalidIds(req.body, ['collectivity_id', 'economic_actor_id'])) return res.status(400).send({ ok: false, code: ERROR_CODES.INVALID_BODY });
     const { search, sort, per_page, page } = req.body || {};
     let query = {};
 
@@ -577,7 +580,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
   try {
     const user = await UserObject.findById(req.params.id);
     if (!user) return res.status(404).send({ ok: false, code: ERROR_CODES.USER_NOT_EXISTS });
-    const update = req.user.role === 'admin' ? req.body : getUserUpdate(req.user, user, req.body);
+    const update = req.user.role === 'admin' ? withoutLoginDates(req.body) : getUserUpdate(req.user, user, req.body);
     if (!update) return res.status(403).send({ ok: false, code: ERROR_CODES.FORBIDDEN });
     const pendingIds = (user.collectivities || []).filter((c) => c?.status === 'pending').map((c) => String(c.id));
     user.set(update);
@@ -606,7 +609,7 @@ router.put('/:id', passport.authenticate(['admin', 'user'], { session: false }),
 
 router.put('/', passport.authenticate(['admin', 'user'], { session: false }), async (req, res) => {
   try {
-    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? req.body : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
+    const data = await UserObject.findByIdAndUpdate(req.user._id, req.user.role === 'admin' ? withoutLoginDates(req.body) : stampRgpdAcceptance(pickFields(req.body, USER_UPDATABLE_FIELDS)), { new: true, runValidators: true });
     res.status(200).send({ ok: true, data });
   } catch (error) {
     if (error.code === 11000) return res.status(409).send({ ok: false, code: ERROR_CODES.USER_ALREADY_REGISTERED });
@@ -682,38 +685,21 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
         }
         await exist.save();
 
-        const addedBodyHTML = `
-        <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-          <div style="background-color: #2DAC6A; padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle organisation</h1>
-          </div>
-          <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
-            <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à l'organisation <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>Evalud</strong>.
-            </p>
-            <div style="text-align: center; margin: 40px 0;">
-              <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                Accéder à la plateforme
-              </a>
-            </div>
-            <p style="font-size: 16px; margin-bottom: 0;">
-              Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
-            </p>
-          </div>
-          <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
-            </p>
-          </div>
-        </div>
-      `;
-
-        await brevo.sendEmail(addedBodyHTML, {
+        const { html, text } = renderEmail({
+          title: 'Nouvelle organisation',
+          preheader: `Vous avez été ajouté à l'organisation ${obj.economic_actor.name}.`,
+          greetingName: exist.name,
+          paragraphs: [`Vous avez été ajouté à l'organisation <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>Evalud</strong>.`],
+          ctaUrl: config.APP_URL,
+          ctaLabel: 'Accéder à la plateforme',
+          footerReason: 'Vous recevez ce message car vous avez été ajouté à une organisation sur la plateforme Evalud.',
+        });
+        await brevo.sendEmail(html, {
           subject: `Vous avez été ajouté à ${obj.economic_actor.name} sur Evalud`,
-          sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+          sender: EMAIL_SENDER,
           to: [{ email: exist.email }],
+          textContent: text,
+          tags: ['ajout-organisation'],
         });
 
         return res.status(200).send({ ok: true });
@@ -738,56 +724,25 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
 
       let cta = `${config.APP_URL}/auth/invite?token=${token}`;
 
-      const bodyHTML = `
-        <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-          <!-- Bandeau blanc avec les logos -->
-          ${emailLogoBanner()}
-
-          <!-- En-tête avec dégradé vert Interlud (background-color de repli pour Outlook) -->
-          <div style="background-color: #2DAC6A; background: linear-gradient(135deg, #2DAC6A 0%, #56BDB8 100%); padding: 40px 30px; text-align: center;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Invitation à rejoindre votre organisation</h1>
-          </div>
-
-          <!-- Corps du message -->
-          <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
-
-            <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
-            </p>
-
-            <p style="font-size: 16px; margin-bottom: 30px;">
-              EVALUD est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.
-            </p>
-
-            <!-- Bouton CTA -->
-            <div style="text-align: center; margin: 40px 0;">
-              <a href="${cta}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                Accepter l'invitation
-              </a>
-            </div>
-
-            <p style="font-size: 16px; margin-bottom: 10px;">Une question ? Notre équipe est à votre disposition pour vous accompagner.</p>
-
-            <p style="font-size: 16px; margin-bottom: 0;">
-              Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe EVALUD</strong>
-            </p>
-          </div>
-
-          <!-- Pied de page -->
-          <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} EVALUD - Plateforme de pilotage territorial
-            </p>
-          </div>
-      </div>
-      `;
-
-      await brevo.sendEmail(bodyHTML, {
+      const { html, text } = renderEmail({
+        title: 'Invitation à rejoindre votre organisation',
+        preheader: `Vous avez été invité à rejoindre ${obj.economic_actor.name} sur Evalud.`,
+        paragraphs: [
+          `Vous avez été invité à rejoindre <strong>${escapeHtml(obj.economic_actor.name)}</strong> sur la plateforme <strong>Evalud</strong>.`,
+          'Evalud est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.',
+        ],
+        ctaUrl: cta,
+        ctaLabel: "Accepter l'invitation",
+        afterParagraphs: ['Une question ? Notre équipe est à votre disposition pour vous accompagner.'],
+        withLogo: true,
+        footerReason: 'Vous recevez ce message car votre adresse a été invitée à rejoindre une organisation sur la plateforme Evalud.',
+      });
+      await brevo.sendEmail(html, {
         subject: `Invitation à rejoindre Evalud, du Programme InTerLUD+`,
-        sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+        sender: EMAIL_SENDER,
         to: [{ email: obj.email }],
+        textContent: text,
+        tags: ['invitation-organisation'],
       });
 
       await UserObject.create(
@@ -809,38 +764,21 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
       });
       await exist.save();
 
-      const addedBodyHTML = `
-        <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-          <div style="background-color: #2DAC6A; padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Nouvelle collectivité</h1>
-          </div>
-          <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${exist.name ? ` ${escapeHtml(exist.name)}` : ''},</p>
-            <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été ajouté à la collectivité <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
-            </p>
-            <div style="text-align: center; margin: 40px 0;">
-              <a href="${config.APP_URL}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                Accéder à la plateforme
-              </a>
-            </div>
-            <p style="font-size: 16px; margin-bottom: 0;">
-              Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
-            </p>
-          </div>
-          <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
-            </p>
-          </div>
-        </div>
-      `;
-
-      await brevo.sendEmail(addedBodyHTML, {
+      const { html, text } = renderEmail({
+        title: 'Nouvelle collectivité',
+        preheader: `Vous avez été ajouté à la collectivité ${obj.collectivity.name}.`,
+        greetingName: exist.name,
+        paragraphs: [`Vous avez été ajouté à la collectivité <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`],
+        ctaUrl: config.APP_URL,
+        ctaLabel: 'Accéder à la plateforme',
+        footerReason: 'Vous recevez ce message car vous avez été ajouté à une collectivité sur la plateforme Evalud.',
+      });
+      await brevo.sendEmail(html, {
         subject: `Vous avez été ajouté à ${obj.collectivity.name} sur Evalud`,
-        sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+        sender: EMAIL_SENDER,
         to: [{ email: exist.email }],
+        textContent: text,
+        tags: ['ajout-collectivite'],
       });
 
       return res.status(200).send({ ok: true });
@@ -864,56 +802,25 @@ router.post('/invite', passport.authenticate(['admin', 'user'], { session: false
 
     let cta = `${config.APP_URL}/auth/invite?token=${token}`;
 
-    const bodyHTML = `
-        <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-          <!-- Bandeau blanc avec les logos -->
-          ${emailLogoBanner()}
-
-          <!-- En-tête avec dégradé vert Interlud (background-color de repli pour Outlook) -->
-          <div style="background-color: #2DAC6A; background: linear-gradient(135deg, #2DAC6A 0%, #56BDB8 100%); padding: 40px 30px; text-align: center;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Invitation à rejoindre votre collectivité</h1>
-          </div>
-
-          <!-- Corps du message -->
-          <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour,</p>
-
-            <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>EVALUD</strong>.
-            </p>
-            
-            <p style="font-size: 16px; margin-bottom: 30px;">
-              EVALUD est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.
-            </p>
-
-            <!-- Bouton CTA -->
-            <div style="text-align: center; margin: 40px 0;">
-              <a href="${cta}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                Accepter l'invitation
-              </a>
-            </div>
-
-            <p style="font-size: 16px; margin-bottom: 10px;">Une question ? Notre équipe est à votre disposition pour vous accompagner.</p>
-            
-            <p style="font-size: 16px; margin-bottom: 0;">
-              Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe EVALUD</strong>
-            </p>
-          </div>
-          
-          <!-- Pied de page -->
-          <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} EVALUD - Plateforme de pilotage territorial
-            </p>
-          </div>
-      </div>
-      `;
-
-    await brevo.sendEmail(bodyHTML, {
+    const { html, text } = renderEmail({
+      title: 'Invitation à rejoindre votre collectivité',
+      preheader: `Vous avez été invité à rejoindre ${obj.collectivity.name} sur Evalud.`,
+      paragraphs: [
+        `Vous avez été invité à rejoindre <strong>${escapeHtml(obj.collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`,
+        'Evalud est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.',
+      ],
+      ctaUrl: cta,
+      ctaLabel: "Accepter l'invitation",
+      afterParagraphs: ['Une question ? Notre équipe est à votre disposition pour vous accompagner.'],
+      withLogo: true,
+      footerReason: 'Vous recevez ce message car votre adresse a été invitée à rejoindre une collectivité sur la plateforme Evalud.',
+    });
+    await brevo.sendEmail(html, {
       subject: `Invitation à rejoindre Evalud, du Programme InTerLUD+`,
-      sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+      sender: EMAIL_SENDER,
       to: [{ email: obj.email }],
+      textContent: text,
+      tags: ['invitation-collectivite'],
     });
 
     await UserObject.create(pickFields(obj, ['email', 'created_at', 'invitation_token', 'invitation_token_expires', 'invitation_sent_at', 'collectivities']));
@@ -939,59 +846,29 @@ router.post('/send-invite/:id', passport.authenticate(['admin'], { session: fals
     user.invitation_sent_at = new Date();
     await user.save();
 
-    const collectivityName = user.collectivities?.[0]?.name || 'EVALUD';
+    const collectivityName = user.collectivities?.[0]?.name || 'Evalud';
     let cta = `${config.APP_URL}/auth/invite?token=${token}`;
 
-    const bodyHTML = `
-        <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-          <!-- Bandeau blanc avec les logos -->
-          ${emailLogoBanner()}
-
-          <!-- En-tête avec dégradé vert Interlud (background-color de repli pour Outlook) -->
-          <div style="background-color: #2DAC6A; background: linear-gradient(135deg, #2DAC6A 0%, #56BDB8 100%); padding: 40px 30px; text-align: center;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 600;">Invitation à rejoindre votre collectivité</h1>
-          </div>
-
-          <!-- Corps du message -->
-          <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-            <p style="font-size: 16px; margin-bottom: 20px;">Bonjour${user.name ? ` ${user.name}` : ''},</p>
-            
-            <p style="font-size: 16px; margin-bottom: 20px;">
-              Vous avez été invité à rejoindre <strong>${collectivityName}</strong>
-            </p>
-            
-            <p style="font-size: 16px; margin-bottom: 30px;">
-              EVALUD est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.
-            </p>
-
-            <!-- Bouton CTA -->
-            <div style="text-align: center; margin: 40px 0;">
-              <a href="${cta}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                Accepter l'invitation
-              </a>
-            </div>
-
-            <p style="font-size: 16px; margin-bottom: 10px;">Une question ? Notre équipe est à votre disposition pour vous accompagner.</p>
-            
-            <p style="font-size: 16px; margin-bottom: 0;">
-              Cordialement,<br>
-              <strong style="color: #2DAC6A;">L'équipe EVALUD</strong>
-            </p>
-          </div>
-          
-          <!-- Pied de page -->
-          <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-            <p style="font-size: 12px; color: #768776; margin: 0;">
-              © ${new Date().getFullYear()} EVALUD - Plateforme de pilotage territorial
-            </p>
-          </div>
-      </div>
-      `;
-
-    await brevo.sendEmail(bodyHTML, {
+    const { html, text } = renderEmail({
+      title: 'Invitation à rejoindre votre collectivité',
+      preheader: `Vous avez été invité à rejoindre ${collectivityName}.`,
+      greetingName: user.name,
+      paragraphs: [
+        `Vous avez été invité à rejoindre <strong>${escapeHtml(collectivityName)}</strong>`,
+        'Evalud est une plateforme collaborative qui vous permet de piloter et suivre vos actions territoriales en faveur de la transition écologique et économique.',
+      ],
+      ctaUrl: cta,
+      ctaLabel: "Accepter l'invitation",
+      afterParagraphs: ['Une question ? Notre équipe est à votre disposition pour vous accompagner.'],
+      withLogo: true,
+      footerReason: 'Vous recevez ce message car votre adresse a été invitée à rejoindre la plateforme Evalud.',
+    });
+    await brevo.sendEmail(html, {
       subject: `Invitation à rejoindre Evalud, du Programme InTerLUD+`,
-      sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+      sender: EMAIL_SENDER,
       to: [{ email: user.email }],
+      textContent: text,
+      tags: ['renvoi-invitation'],
     });
 
     return res.status(200).send({ ok: true, data: user });
@@ -1031,7 +908,7 @@ router.post('/invite-accepted', async (req, res) => {
     if (!user.invitation_token_expires || new Date(user.invitation_token_expires) < new Date()) return res.status(400).send({ ok: false, code: ERROR_CODES.INVITATION_TOKEN_EXPIRED });
     if (user.status === 'inactive') return res.status(403).send({ ok: false, code: ERROR_CODES.ACCOUNT_INACTIVE });
 
-    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), last_login_at: new Date() };
+    const updateData = { password, name, invitation_token: null, invitation_token_expires: null, invitation_accepted_at: new Date(), ...loginDates(user) };
     // CGU acceptées via la case du formulaire d'invitation : évite de réafficher la modale juste après
     if (rgpd_accepted === true) updateData.rgpd_accepted_at = new Date();
 
@@ -1107,46 +984,27 @@ router.post('/request-collectivity-access', passport.authenticate('user', { sess
       }
 
       if (admin.notifications_email !== false) {
-        const bodyHTML = `
-          <div style="font-family: 'Source Sans Pro', Arial, sans-serif; line-height: 1.6; color: #123314; max-width: 600px; margin: 0 auto; background: #ffffff;">
-            <div style="background-color: #2DAC6A; padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
-              <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">Demande d'accès</h1>
-            </div>
-
-            <div style="padding: 40px 30px; background: #F9FFFC; border-radius: 0 0 12px 12px;">
-              <p style="font-size: 16px; margin-bottom: 20px;">Bonjour ${escapeHtml(admin.name)},</p>
-
-              <p style="font-size: 16px; margin-bottom: 20px;">
-                <strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.
-              </p>
-
-              <div style="text-align: center; margin: 40px 0;">
-                <a href="${redirectUrl}" style="background: #2DAC6A; color: white; padding: 16px 40px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px; display: inline-block; box-shadow: 0 4px 12px rgba(45, 172, 106, 0.3);">
-                  Gérer les accès
-                </a>
-              </div>
-
-              <p style="font-size: 16px; margin-bottom: 0;">
-                Cordialement,<br>
-                <strong style="color: #2DAC6A;">L'équipe Evalud</strong>
-              </p>
-            </div>
-
-            <div style="text-align: center; padding: 20px; background: #F5F5F5; border-radius: 0 0 8px 8px;">
-              <p style="font-size: 12px; color: #768776; margin: 0;">
-                © ${new Date().getFullYear()} Evalud - Programme InTerLUD+
-              </p>
-            </div>
-          </div>
-        `;
+        const { html, text } = renderEmail({
+          title: "Demande d'accès",
+          preheader: `Nouvelle demande d'accès à ${collectivity.name}.`,
+          greetingName: admin.name,
+          paragraphs: [
+            `<strong>${escapeHtml(user.name)}</strong> a demandé à rejoindre la collectivité <strong>${escapeHtml(collectivity.name)}</strong> sur la plateforme <strong>Evalud</strong>.`,
+          ],
+          ctaUrl: redirectUrl,
+          ctaLabel: 'Gérer les accès',
+          footerReason: 'Vous recevez ce message car vous êtes administrateur de cette collectivité sur Evalud ; vous pouvez désactiver ces notifications dans vos paramètres.',
+        });
 
         mailedAdminIds.push(String(admin._id));
         mailedAdminEmails.push(admin.email);
         brevo
-          .sendEmail(bodyHTML, {
+          .sendEmail(html, {
             subject: "Nouvelle demande d'accès à votre collectivité",
-            sender: { name: 'InTerLUD+', email: 'interlud@selego.co' },
+            sender: EMAIL_SENDER,
             to: [{ email: admin.email }],
+            textContent: text,
+            tags: ['demande-acces-collectivite'],
           })
           .catch(capture);
       }
